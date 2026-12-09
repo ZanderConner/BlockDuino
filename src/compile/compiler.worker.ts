@@ -22,58 +22,64 @@ const assets = new Map<string, Promise<Uint8Array>>();
 const tools = new Map<ToolName, Promise<{ factory: EmscriptenFactory; wasm: WebAssembly.Module }>>();
 let loaded = 0;
 
-const manifest = () =>
-  (manifestP ??= fetch(new URL('manifest.json', avrBase)).then((r) => {
-    if (!r.ok) throw new Error(`manifest.json: HTTP ${r.status}`);
-    return r.json() as Promise<CompilerManifest>;
-  }));
+/** Cache a download, but forget it if it fails so the next call retries it. */
+function remember<K, V>(map: Map<K, Promise<V>>, key: K, load: () => Promise<V>): Promise<V> {
+  let p = map.get(key);
+  if (!p) {
+    p = load();
+    map.set(key, p);
+    p.catch(() => map.delete(key));
+  }
+  return p;
+}
+
+const manifest = () => {
+  const p = (manifestP ??= fetchOk(new URL('manifest.json', avrBase)).then((r) => r.json() as Promise<CompilerManifest>));
+  p.catch(() => (manifestP = undefined));
+  return p;
+};
 
 async function fetchOk(url: URL): Promise<Response> {
-  // One retry: school Wi-Fi drops requests, and so can a service worker
-  // that takes over while the first download is in flight.
+  // Retry: school Wi-Fi drops requests.
+  const attempts = 3;
   for (let attempt = 1; ; attempt++) {
+    let failure: unknown;
     try {
       const res = await fetch(url);
       if (res.ok) return res;
-      if (attempt >= 2) throw new Error(`${url.pathname}: HTTP ${res.status}`);
+      failure = new Error(`${url.pathname}: HTTP ${res.status}`);
     } catch (err) {
-      if (attempt >= 2) throw err;
+      failure = err;
     }
+    if (attempt >= attempts) throw failure;
+    await new Promise((r) => setTimeout(r, 500 * attempt));
   }
 }
 
 function asset(path: string): Promise<Uint8Array> {
-  let p = assets.get(path);
-  if (!p) {
-    p = fetchOk(new URL(`assets${path}`, avrBase))
+  return remember(assets, path, () =>
+    fetchOk(new URL(`assets${path}`, avrBase))
       .then((r) => r.arrayBuffer())
       .then((b) => {
         loaded += b.byteLength;
         return new Uint8Array(b);
-      });
-    assets.set(path, p);
-  }
-  return p;
+      }),
+  );
 }
 
 function tool(name: ToolName) {
-  let p = tools.get(name);
-  if (!p) {
-    p = (async () => {
-      const glue = new URL(`tools/${name}.mjs`, avrBase).href;
-      const [mod, wasm] = await Promise.all([
-        import(/* @vite-ignore */ glue) as Promise<{ default: EmscriptenFactory }>,
-        fetchOk(new URL(`tools/${name}.wasm`, avrBase)).then(async (r) => {
-          const bytes = await r.arrayBuffer();
-          loaded += bytes.byteLength;
-          return WebAssembly.compile(bytes);
-        }),
-      ]);
-      return { factory: mod.default, wasm };
-    })();
-    tools.set(name, p);
-  }
-  return p;
+  return remember(tools, name, async () => {
+    const glue = new URL(`tools/${name}.mjs`, avrBase).href;
+    const [mod, wasm] = await Promise.all([
+      import(/* @vite-ignore */ glue) as Promise<{ default: EmscriptenFactory }>,
+      fetchOk(new URL(`tools/${name}.wasm`, avrBase)).then(async (r) => {
+        const bytes = await r.arrayBuffer();
+        loaded += bytes.byteLength;
+        return WebAssembly.compile(bytes);
+      }),
+    ]);
+    return { factory: mod.default, wasm };
+  });
 }
 
 async function env(): Promise<ToolchainEnv> {
@@ -101,11 +107,7 @@ scope.addEventListener('message', async (e: MessageEvent<WorkerRequest>) => {
     if (msg.type === 'warmup') await warmup();
     else post({ type: 'result', id: msg.id, result: await buildSketch(msg.src, await env()) });
   } catch (err) {
-    // Clear failed fetches so the next attempt retries them.
-    manifestP = undefined;
-    assets.clear();
-    tools.clear();
-    loaded = 0;
+    // Failed downloads were already forgotten (see remember()); the rest stay cached.
     post({ type: 'failed', id: msg.type === 'compile' ? msg.id : undefined, message: String((err as Error).message ?? err) });
   }
 });
