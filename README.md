@@ -19,7 +19,7 @@ Build order from ARCHITECTURE.md:
 - [x] 4. Compiler: Verify builds the sketch in the browser (GCC as WebAssembly), cached offline
 - [x] 5. Flasher: Download puts the program on an Uno over Web Serial (STK500v1, verified read-back). Needs a real-board test.
 - [x] 6. Serial monitor and plotter: reconnect on their own after a flash; plotter reads the Arduino IDE format
-- [ ] 7. Simulator
+- [~] 7. Simulator: CPU done (Run executes the same .hex on avr8js, virtual Uno, serial); parts, wiring and circuit check next
 - [ ] 8. Text-to-blocks decompiler
 - [ ] 9. Projects and sharing
 - [ ] 10. Hardening
@@ -60,6 +60,7 @@ src/editor/    Blockly + Monaco setup, split view, sync controller, output strip
 src/compile/   compile(): worker, pipeline, diagnostics, header pack
 src/flash/     Intel HEX, STK500v1, Web Serial transport, port choice, Download flow
 src/serial/    serial monitor, plotter, port connection
+src/sim/       UnoMachine (avr8js), CPU worker, startSim(), Simulator tab
 src/sw.ts      service worker (caches the compiler)
 scripts/       prepare-compiler (build-time), serve-dist (Pages-like server)
 src/project/   starter program (save/load arrives in step 9)
