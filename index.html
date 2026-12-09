@@ -31,9 +31,31 @@
     <main class="split" id="split">
       <section class="pane blocks-pane" id="blocks" aria-label="Blocks"></section>
       <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize" tabindex="0"></div>
-      <section class="pane code-pane" aria-label="C++ code">
-        <div class="pane-title">C++</div>
-        <div class="code" id="code"></div>
+      <section class="pane code-pane" aria-label="Code and serial">
+        <div class="tabs" role="tablist" aria-label="Right pane">
+          <button type="button" role="tab" id="tab-code" aria-controls="code" aria-selected="true">C++</button>
+          <button type="button" role="tab" id="tab-serial" aria-controls="serial-panel" aria-selected="false">Serial monitor</button>
+          <button type="button" role="tab" id="tab-plot" aria-controls="plot-panel" aria-selected="false">Plotter</button>
+        </div>
+        <div class="code" id="code" role="tabpanel" aria-labelledby="tab-code"></div>
+        <div class="serial-panel" id="serial-panel" role="tabpanel" aria-labelledby="tab-serial" hidden>
+          <div class="serial-bar">
+            <span class="serial-status" id="serial-status" data-state="disconnected">Not connected</span>
+            <select id="serial-baud" aria-label="Speed"></select>
+            <button type="button" id="serial-connect">Connect to board</button>
+            <button type="button" id="serial-clear">Clear</button>
+          </div>
+          <div class="serial-log" id="serial-log" tabindex="0" aria-label="Messages from the board"></div>
+          <form class="serial-send" id="serial-form">
+            <input id="serial-input" type="text" autocomplete="off" placeholder="Type a message for the board" aria-label="Message for the board" disabled />
+            <button type="submit">Send</button>
+          </form>
+        </div>
+        <div class="plot-panel" id="plot-panel" role="tabpanel" aria-labelledby="tab-plot" hidden>
+          <div class="plot-legend" id="plot-legend"></div>
+          <canvas class="plot-canvas" id="plot-canvas" aria-label="Graph of numbers from the board"></canvas>
+          <p class="plot-hint" id="plot-hint">Numbers your program prints with "serial print line" show up here as a graph. Give them names like <code>temp:21</code>.</p>
+        </div>
         <div class="output" id="output" role="status" aria-live="polite">
           <div class="progress" id="progress" hidden><div class="progress-bar" id="progress-bar"></div></div>
           <div class="output-text" id="output-text"></div>
