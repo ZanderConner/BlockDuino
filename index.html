@@ -22,9 +22,8 @@
       <span class="mode" id="mode-label"></span>
       <div class="spacer"></div>
       <button type="button" id="btn-about" class="quiet">About</button>
-      <!-- Run is wired up with the simulator (build step 7). -->
       <button type="button" id="btn-verify" title="Check the program and build it for the Uno">Verify</button>
-      <button type="button" id="btn-run" disabled title="Coming soon">Run</button>
+      <button type="button" id="btn-run" title="Try the program in the simulator">Run</button>
       <button type="button" id="btn-download" class="primary" title="Put the program on the Uno over USB">Download</button>
     </header>
     <div class="banner" id="banner" role="status" hidden></div>
@@ -36,6 +35,7 @@
           <button type="button" role="tab" id="tab-code" aria-controls="code" aria-selected="true">C++</button>
           <button type="button" role="tab" id="tab-serial" aria-controls="serial-panel" aria-selected="false">Serial monitor</button>
           <button type="button" role="tab" id="tab-plot" aria-controls="plot-panel" aria-selected="false">Plotter</button>
+          <button type="button" role="tab" id="tab-sim" aria-controls="sim-panel" aria-selected="false">Simulator</button>
         </div>
         <div class="code" id="code" role="tabpanel" aria-labelledby="tab-code"></div>
         <div class="serial-panel" id="serial-panel" role="tabpanel" aria-labelledby="tab-serial" hidden>
@@ -50,6 +50,14 @@
             <input id="serial-input" type="text" autocomplete="off" placeholder="Type a message for the board" aria-label="Message for the board" disabled />
             <button type="submit">Send</button>
           </form>
+        </div>
+        <div class="sim-panel" id="sim-panel" role="tabpanel" aria-labelledby="tab-sim" hidden>
+          <div class="sim-bar">
+            <span class="sim-status" id="sim-status">Press Run to try your program here, without a board.</span>
+            <button type="button" id="sim-restart" disabled>Restart</button>
+            <button type="button" id="sim-stop" disabled>Stop</button>
+          </div>
+          <div class="sim-stage" id="sim-stage"><wokwi-arduino-uno id="sim-uno"></wokwi-arduino-uno></div>
         </div>
         <div class="plot-panel" id="plot-panel" role="tabpanel" aria-labelledby="tab-plot" hidden>
           <div class="plot-legend" id="plot-legend"></div>
