@@ -11,6 +11,12 @@ export type FakeSerialOptions = {
   autoReset?: boolean;
   /** Unplug after this many pages have been written. */
   unplugAfterPages?: number;
+  /** Lines the "sketch" prints, in a loop, once it is running. */
+  sketchLines?: string[];
+  /** Baud rate the sketch's Serial.begin uses. */
+  sketchBaud?: number;
+  /** A sketch is already on the board when the page opens. */
+  sketchRunning?: boolean;
 };
 
 export function installFakeSerial(opts: FakeSerialOptions) {
@@ -22,6 +28,7 @@ export function installFakeSerial(opts: FakeSerialOptions) {
     pagesWritten: 0,
     unplugAfterPages: opts.unplugAfterPages,
     bootloader: false,
+    running: opts.sketchRunning ?? false,
   };
 
   class FakePort extends EventTarget {
@@ -33,6 +40,9 @@ export function installFakeSerial(opts: FakeSerialOptions) {
     private cmd: number[] = [];
     private addr = 0;
     private lost = false;
+    private timer: ReturnType<typeof setInterval> | undefined;
+    private line = 0;
+    private typed = '';
 
     getInfo() {
       return { usbVendorId: opts.vendorId ?? 0x2341, usbProductId: opts.productId ?? 0x0043 };
@@ -47,9 +57,35 @@ export function installFakeSerial(opts: FakeSerialOptions) {
       this.writable = new WritableStream<Uint8Array>({
         write: (chunk) => {
           if (this.lost) throw new DOMException('The device has been lost.', 'NetworkError');
-          for (const b of chunk) this.feed(b);
+          for (const b of chunk) (state.bootloader ? this.feed(b) : this.sketchInput(b));
         },
       });
+      this.startSketchOutput();
+    }
+
+    /** The running sketch prints its lines while the port is open at its baud rate. */
+    private startSketchOutput() {
+      clearInterval(this.timer);
+      const lines = opts.sketchLines ?? [];
+      if (!lines.length) return;
+      this.timer = setInterval(() => {
+        if (!this.readable || state.bootloader || !state.running || this.openBaud !== (opts.sketchBaud ?? 9600)) return;
+        try {
+          this.ctrl?.enqueue(new TextEncoder().encode(lines[this.line++ % lines.length] + '\r\n'));
+        } catch {
+          clearInterval(this.timer);
+        }
+      }, 100);
+    }
+
+    /** The sketch echoes each line it receives. */
+    private sketchInput(b: number) {
+      if (b === 10) {
+        if (state.running && this.openBaud === (opts.sketchBaud ?? 9600)) {
+          this.ctrl?.enqueue(new TextEncoder().encode(`got: ${this.typed}\r\n`));
+        }
+        this.typed = '';
+      } else this.typed += String.fromCharCode(b);
     }
 
     async setSignals(s: { dataTerminalReady?: boolean }) {
@@ -61,6 +97,7 @@ export function installFakeSerial(opts: FakeSerialOptions) {
     }
 
     async close() {
+      clearInterval(this.timer);
       state.events.push('close');
       try {
         this.ctrl?.close();
@@ -73,6 +110,7 @@ export function installFakeSerial(opts: FakeSerialOptions) {
     }
 
     unplug() {
+      clearInterval(this.timer);
       this.lost = true;
       this.ctrl?.error(new DOMException('The device has been lost.', 'NetworkError'));
       state.events.push('unplugged');
@@ -83,6 +121,10 @@ export function installFakeSerial(opts: FakeSerialOptions) {
       this.readable = null;
       this.writable = null;
       state.events.push('replugged');
+      // Chrome fires "connect" at the port and it bubbles to navigator.serial.
+      const e = new Event('connect');
+      Object.defineProperty(e, 'target', { value: this });
+      serial.dispatchEvent(e);
     }
 
     private reply(...bytes: number[]) {
@@ -102,6 +144,7 @@ export function installFakeSerial(opts: FakeSerialOptions) {
       else if (op === 0x51) {
         this.reply(0x14, 0x10);
         state.bootloader = false;
+        state.running = true;
         state.events.push('started');
       } else if (op === 0x55) {
         this.addr = (c[1]! | (c[2]! << 8)) * 2;
@@ -122,22 +165,18 @@ export function installFakeSerial(opts: FakeSerialOptions) {
     }
   }
 
-  const port = new FakePort();
   let granted: FakePort[] = [];
-  Object.defineProperty(navigator, 'serial', {
-    configurable: true,
-    value: {
-      getPorts: async () => granted,
-      requestPort: async (o: { filters: unknown }) => {
-        state.requestFilters = o.filters;
-        state.events.push('picker');
-        granted = [port];
-        return port;
-      },
-      addEventListener() {},
-      removeEventListener() {},
+  const serial = Object.assign(new EventTarget(), {
+    getPorts: async () => granted,
+    requestPort: async (o: { filters: unknown }) => {
+      state.requestFilters = o.filters;
+      state.events.push('picker');
+      granted = [port];
+      return port;
     },
   });
+  const port = new FakePort();
+  Object.defineProperty(navigator, 'serial', { configurable: true, value: serial });
   Object.assign(window, {
     __fakeSerial: {
       state,

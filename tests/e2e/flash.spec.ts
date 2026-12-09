@@ -35,7 +35,8 @@ test.describe('Download to the board (fake Web Serial)', () => {
     await expect.poll(() => text(page), { timeout: 90_000 }).toContain('Done! Your program is on the board.');
     const s = await fake(page);
     expect(s.requestFilters.map((f) => f.usbVendorId)).toEqual([0x2341, 0x1a86, 0x0403]);
-    expect(s.events).toEqual(['picker', 'open 115200', 'reset', 'started', 'close']);
+    // …then the serial monitor reopens the port at the sketch's speed.
+    expect(s.events).toEqual(['picker', 'open 115200', 'reset', 'started', 'close', 'open 9600']);
     const start = await hexStart(page);
     expect(s.flash.slice(0, start.length)).toEqual(start);
   });
@@ -44,7 +45,7 @@ test.describe('Download to the board (fake Web Serial)', () => {
     await open(page, { baud: 57600 });
     await page.locator('#btn-download').click();
     await expect.poll(() => text(page), { timeout: 90_000 }).toContain('Done! Your program is on the board.');
-    expect((await fake(page)).events).toEqual(['picker', 'open 115200', 'reset', 'close', 'open 57600', 'reset', 'started', 'close']);
+    expect((await fake(page)).events).toEqual(['picker', 'open 115200', 'reset', 'close', 'open 57600', 'reset', 'started', 'close', 'open 9600']);
   });
 
   test('unplugged mid-flash: plain-language error, and the next try works', async ({ page }) => {
