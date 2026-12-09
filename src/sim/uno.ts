@@ -23,6 +23,9 @@ function locate(pin: number): ['B' | 'C' | 'D', number] {
 
 type Edge = { at: number; high: boolean };
 
+/** HC-SR04 wiring and the distance the student set. */
+export type UltrasonicSpec = { trig: number; echo: number; cm: () => number };
+
 export class UnoMachine {
   readonly cpu: CPU;
   private readonly ports: Record<'B' | 'C' | 'D', AVRIOPort>;
@@ -37,6 +40,8 @@ export class UnoMachine {
   private rxQueue: number[] = [];
   /** Keep this many cycles of edge history (for PWM duty). */
   private historyCycles = CPU_HZ / 4;
+  private ultrasonic: UltrasonicSpec[] = [];
+  private trigRise = new Map<number, number>();
 
   constructor(hex: string) {
     const img = parseIntelHex(hex);
@@ -121,6 +126,19 @@ export class UnoMachine {
     this.rxQueue.push(...bytes);
   }
 
+  /** Rising edges per second over the last `window` cycles (tone() frequency). */
+  frequency(pin: number, window: number): number {
+    const from = this.cpu.cycles - window;
+    const rises = (this.edges.get(pin) ?? []).filter((e) => e.high && e.at >= from).length;
+    return rises / (window / CPU_HZ);
+  }
+
+  /** Distance sensors: a 10 µs TRIG pulse is answered with an ECHO of 58 µs per cm. */
+  setUltrasonic(list: UltrasonicSpec[]): void {
+    this.ultrasonic = list;
+    for (const u of list) this.setInput(u.echo, false);
+  }
+
   /** Fraction of the last `window` cycles that `pin` was high (PWM brightness). */
   duty(pin: number, window: number): number {
     const now = this.cpu.cycles;
@@ -140,6 +158,23 @@ export class UnoMachine {
     return window > 0 ? highTime / window : 0;
   }
 
+  private trigger(u: UltrasonicSpec, high: boolean) {
+    const now = this.cpu.cycles;
+    if (high) {
+      this.trigRise.set(u.trig, now);
+      return;
+    }
+    const rose = this.trigRise.get(u.trig);
+    if (rose === undefined || now - rose < 8 * 16) return; // needs a ~10 µs pulse
+    const cm = Math.max(2, Math.min(400, u.cm()));
+    const usToCycles = 16;
+    // The module sends its burst (~200 µs), then holds ECHO high for the round trip.
+    this.cpu.addClockEvent(() => {
+      this.setInput(u.echo, true);
+      this.cpu.addClockEvent(() => this.setInput(u.echo, false), Math.round(cm * 58 * usToCycles));
+    }, 200 * usToCycles);
+  }
+
   private check(pin: number) {
     if (!this.driven.has(pin)) {
       // An unconnected pin follows its internal pull-up resistor.
@@ -155,6 +190,7 @@ export class UnoMachine {
     list.push({ at: this.cpu.cycles, high });
     const cutoff = this.cpu.cycles - this.historyCycles;
     while (list.length > 2 && list[1]!.at < cutoff) list.shift();
+    for (const u of this.ultrasonic) if (u.trig === pin) this.trigger(u, high);
     for (const l of this.pinListeners) l(pin, high);
   }
 }
