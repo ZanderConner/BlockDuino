@@ -1,0 +1,129 @@
+:root {
+  --bg: #f4f6fa;
+  --panel: #ffffff;
+  --ink: #1d2433;
+  --muted: #5b6577;
+  --line: #d8dde7;
+  --accent: #0a7cba;
+  --accent-ink: #ffffff;
+  --warn-bg: #fff4d6;
+  --warn-ink: #5c4300;
+  --tap: 44px; /* minimum tap target for touch screens */
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; overflow: hidden; }
+
+body { display: flex; flex-direction: column; }
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.brand { font-size: 20px; margin: 0 8px 0 0; }
+
+.mode { color: var(--muted); font-size: 14px; }
+.mode a { color: var(--accent); }
+
+.spacer { flex: 1; }
+
+button {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+dialog { max-width: 640px; border: 1px solid var(--line); border-radius: 12px; padding: 20px 24px; color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog h2 { margin-top: 0; }
+dialog pre { max-height: 240px; overflow: auto; white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 8px; }
+dialog summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }
+dialog form { text-align: right; margin-top: 12px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+button:focus-visible, .divider:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.banner {
+  flex: none;
+  padding: 10px 16px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.split { flex: 1; display: flex; min-height: 0; }
+
+.pane { min-width: 0; min-height: 0; position: relative; }
+.blocks-pane { flex: 0 0 60%; }
+.code-pane { flex: 1; display: flex; flex-direction: column; background: var(--panel); }
+
+.pane-title {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.code { flex: 1; min-height: 0; }
+
+.divider {
+  flex: none;
+  width: 12px;
+  cursor: col-resize;
+  background: var(--line);
+  touch-action: none;
+}
+.divider:hover { background: #c3cad8; }
+
+.output {
+  flex: none;
+  max-height: 35%;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  font-size: 15px;
+}
+.output:has(.output-text:empty):has(.output-errors:empty):has(.progress[hidden]) { display: none; }
+.output-text.ok { color: #0d6b2e; }
+.output-text.bad { color: #a4161a; }
+.output-errors { margin: 6px 0 0; padding-left: 20px; }
+.output-errors li { margin: 4px 0; }
+.output-errors li.output-log { list-style: none; margin-left: -20px; color: var(--muted); font-size: 13px; }
+.output-log summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.output-log pre { white-space: pre-wrap; font-size: 12px; margin: 4px 0; }
+.output-errors button {
+  min-height: 0; min-width: 0; padding: 2px 8px; margin-right: 6px;
+  font-size: 13px; font-weight: 600;
+}
+.progress { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; margin: 4px 0 8px; }
+.progress-bar { height: 100%; width: 0; background: var(--accent); transition: width 0.25s; }
+
+/* Toolbox categories are tap targets too. */
+.blocklyToolboxCategory { min-height: var(--tap); display: flex; align-items: center; }
+.blocklyToolboxCategory .blocklyTreeLabel { font-size: 16px; }
+
+/* Grey raw C++ blocks show code in a monospace font. */
+.blocklyText.bd-raw-text, .bd-raw-text .blocklyText {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace !important;
+}

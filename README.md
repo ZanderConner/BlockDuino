@@ -1,0 +1,68 @@
+# BlockDuino
+
+A browser IDE for the Arduino Uno R3 that works like the micro:bit MakeCode
+editor: drag blocks, see the matching Arduino C++ side by side, and (in later
+build steps) compile and flash the board over USB from Chrome. The whole tool
+is static files on GitHub Pages: $0, no server, no accounts, no third-party
+origins.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and
+[docs/adr/](docs/adr/) for decisions made while building it.
+
+## Status
+
+Build order from ARCHITECTURE.md:
+
+- [x] 1. Scaffold and Pages deploy
+- [x] 2. Blocks and the C++ generator
+- [~] 3. Split editor: blocks -> C++ is live; the C++ view is read-only until step 8
+- [x] 4. Compiler: Verify builds the sketch in the browser (GCC as WebAssembly), cached offline
+- [ ] 5. Flasher
+- [ ] 6. Serial monitor and plotter
+- [ ] 7. Simulator
+- [ ] 8. Text-to-blocks decompiler
+- [ ] 9. Projects and sharing
+- [ ] 10. Hardening
+
+## Develop
+
+Needs Node 20+ (CI uses 24).
+
+```sh
+npm install
+npm run dev          # http://localhost:5173/BlockDuino/
+npm test             # unit tests (Vitest)
+npm run build        # type-check + production build into dist/
+npm run test:e2e     # Playwright e2e against dist/ (run build first)
+node scripts/prepare-compiler.mjs   # copy the pruned compiler into public/avr/ (dev/build do this)
+node scripts/serve-dist.mjs   # serve dist/ the way GitHub Pages does
+```
+
+`?mode=advanced` unlocks the full toolbox; beginners get the short one.
+
+## Deploy to GitHub Pages (free)
+
+1. Push this repo to GitHub as a **public** repository.
+2. Settings -> Pages -> Build and deployment -> Source = **GitHub Actions**.
+3. Push to `main`. `.github/workflows/deploy.yml` runs `npm ci`, `npm test`
+   and `npm run build`, then publishes `dist/` to
+   `https://<user>.github.io/<repo>/`.
+
+The workflow sets Vite's `base` to `/<repo>/` automatically. For a custom
+domain, build with `BASE_PATH=/`.
+
+## Layout
+
+```text
+src/ast/       AST types, blocks<->AST, AST->C++
+src/blocks/    block definitions, pins, toolbox (beginner + advanced)
+src/editor/    Blockly + Monaco setup, split view, sync controller, output strip
+src/compile/   compile(): worker, pipeline, diagnostics, header pack
+src/sw.ts      service worker (caches the compiler)
+scripts/       prepare-compiler (build-time), serve-dist (Pages-like server)
+src/project/   starter program (save/load arrives in step 9)
+tests/unit/    Vitest
+tests/integration/ the real WebAssembly toolchain, in node
+tests/e2e/     Playwright (Chromium)
+tests/fixtures/ programs used by the round-trip tests
+```

@@ -1,0 +1,154 @@
+import './styles.css';
+import avrPackage from '@horang-corp/avr-gcc-wasm/package.json';
+import { astToCpp } from './ast/astToCpp';
+import { modeFromUrl } from './blocks/toolbox';
+import { browserCompiler } from './compile/compiler';
+import type { CompileResult } from './compile/types';
+import { createBlocksEditor } from './editor/blocksEditor';
+import { createCodeEditor } from './editor/codeEditor';
+import { createOutput } from './editor/output';
+import { createSync } from './editor/sync';
+import { starterProgram } from './project/starter';
+
+const $ = (id: string) => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`#${id} is missing from index.html`);
+  return el;
+};
+
+const mode = modeFromUrl(location.search);
+$('mode-label').innerHTML =
+  mode === 'advanced'
+    ? 'All blocks · <a href="?">fewer blocks</a>'
+    : 'Beginner blocks · <a href="?mode=advanced">all blocks</a>';
+
+const banner = $('banner');
+const showBanner = (message: string | null) => {
+  banner.hidden = message === null;
+  banner.textContent = message ?? '';
+};
+
+const blocks = createBlocksEditor($('blocks'), mode);
+blocks.setProgram(starterProgram());
+const code = createCodeEditor($('code'));
+const output = createOutput({
+  progress: $('progress'),
+  bar: $('progress-bar'),
+  text: $('output-text'),
+  errors: $('output-errors'),
+  onJump: (line, col) => code.reveal(line, col),
+});
+
+/** The last successful build, for Download and Run (later build steps). */
+let lastBuild: { source: string; result: Extract<CompileResult, { ok: true }> } | undefined;
+
+const sync = createSync({ blocks, text: code, onBanner: showBanner });
+
+// ── compiler ──────────────────────────────────────────────────
+const compiler = browserCompiler();
+let compilerReady = false;
+
+/**
+ * Register the service worker that caches the compiler (keyed by its version)
+ * so it downloads once per Chromebook. Resolves once it controls this page, so
+ * the compiler worker started afterwards has its downloads cached too.
+ */
+async function serviceWorkerReady(): Promise<void> {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js?avr=${avrPackage.version}`, {
+      scope: import.meta.env.BASE_URL,
+    });
+    if (navigator.serviceWorker.controller) return;
+    await new Promise<void>((resolve) => {
+      navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true });
+      setTimeout(resolve, 5000); // never block compiling on the cache
+    });
+  } catch {
+    /* no cache, still works */
+  }
+}
+
+const cacheReady = serviceWorkerReady();
+
+// Prefetch after page load, with a "Getting the compiler ready…" bar.
+const startPrefetch = async () => {
+  output.progress(0, 1);
+  await cacheReady;
+  return compiler
+    .prefetch((loaded, total) => {
+      if (!compilerReady) output.progress(loaded, total);
+    })
+    .then(() => {
+      compilerReady = true;
+      output.ready();
+    })
+    .catch(() => output.message('The compiler could not be downloaded yet. It will try again when you press Verify.', 'bad'));
+};
+if (document.readyState === 'complete') void startPrefetch();
+else window.addEventListener('load', () => void startPrefetch(), { once: true });
+
+const verifyButton = $('btn-verify') as HTMLButtonElement;
+
+async function verify(): Promise<CompileResult> {
+  const source = astToCpp(sync.program());
+  verifyButton.disabled = true;
+  if (compilerReady) output.message('Checking your program…');
+  try {
+    await cacheReady; // start the compiler worker under the service worker
+    const result = await compiler.compile(source);
+    compilerReady = true;
+    output.result(result);
+    code.setErrors(result.ok ? [] : result.errors);
+    lastBuild = result.ok ? { source, result } : undefined;
+    return result;
+  } finally {
+    verifyButton.disabled = false;
+  }
+}
+
+verifyButton.addEventListener('click', () => void verify());
+
+const about = $('about') as HTMLDialogElement;
+$('btn-about').addEventListener('click', () => {
+  about.showModal();
+  const notices = $('about-notices');
+  if (notices.dataset.loaded) return;
+  fetch(`${import.meta.env.BASE_URL}avr/THIRD_PARTY_NOTICES.md`)
+    .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+    .then((text) => {
+      notices.textContent = text;
+      notices.dataset.loaded = '1';
+    })
+    .catch(() => (notices.textContent = 'Could not load the notices file.'));
+});
+
+setupDivider($('divider'), $('blocks'), () => {
+  // Blockly does not watch its container's size.
+  window.dispatchEvent(new Event('resize'));
+});
+
+// Handy while developing and for e2e tests; later steps read state through these.
+Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, lastBuild: () => lastBuild } });
+
+function setupDivider(divider: HTMLElement, left: HTMLElement, onResize: () => void) {
+  const setPct = (pct: number) => {
+    left.style.flexBasis = `${Math.min(80, Math.max(25, pct))}%`;
+    onResize();
+  };
+  divider.addEventListener('pointerdown', (e) => {
+    divider.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => setPct((ev.clientX / window.innerWidth) * 100);
+    const up = () => {
+      divider.removeEventListener('pointermove', move);
+      divider.removeEventListener('pointerup', up);
+    };
+    divider.addEventListener('pointermove', move);
+    divider.addEventListener('pointerup', up);
+  });
+  divider.addEventListener('keydown', (e) => {
+    const current = (left.getBoundingClientRect().width / window.innerWidth) * 100;
+    if (e.key === 'ArrowLeft') setPct(current - 5);
+    if (e.key === 'ArrowRight') setPct(current + 5);
+  });
+}

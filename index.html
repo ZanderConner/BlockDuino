@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!--
+      GitHub Pages cannot send headers, so the CSP lives here. Everything is
+      self-hosted: no third-party origins. 'wasm-unsafe-eval' is for the
+      in-browser compiler; inline styles are injected by Blockly and Monaco.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>BlockDuino</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header class="toolbar" role="banner">
+      <h1 class="brand">BlockDuino</h1>
+      <span class="mode" id="mode-label"></span>
+      <div class="spacer"></div>
+      <button type="button" id="btn-about" class="quiet">About</button>
+      <!-- Run and Download are wired up in later build steps: flasher (5), simulator (7). -->
+      <button type="button" id="btn-verify" title="Check the program and build it for the Uno">Verify</button>
+      <button type="button" id="btn-run" disabled title="Coming soon">Run</button>
+      <button type="button" id="btn-download" class="primary" disabled title="Coming soon">Download</button>
+    </header>
+    <div class="banner" id="banner" role="status" hidden></div>
+    <main class="split" id="split">
+      <section class="pane blocks-pane" id="blocks" aria-label="Blocks"></section>
+      <div class="divider" id="divider" role="separator" aria-orientation="vertical" aria-label="Resize" tabindex="0"></div>
+      <section class="pane code-pane" aria-label="C++ code">
+        <div class="pane-title">C++</div>
+        <div class="code" id="code"></div>
+        <div class="output" id="output" role="status" aria-live="polite">
+          <div class="progress" id="progress" hidden><div class="progress-bar" id="progress-bar"></div></div>
+          <div class="output-text" id="output-text"></div>
+          <ul class="output-errors" id="output-errors"></ul>
+        </div>
+      </section>
+    </main>
+    <dialog id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About BlockDuino</h2>
+      <p>
+        BlockDuino is free and open source. It runs entirely in your browser: your programs are
+        compiled on this computer and never sent anywhere.
+      </p>
+      <p>
+        The compiler is GCC and GNU binutils built for WebAssembly
+        (<code>@horang-corp/avr-gcc-wasm</code>), licensed under the GNU GPL v3 or later, together
+        with avr-libc and the Arduino AVR core and Servo and Wire libraries under their own licences.
+        Blocks by Blockly (Apache-2.0); code editor by Monaco (MIT).
+      </p>
+      <details>
+        <summary>Third-party notices for the compiler</summary>
+        <pre id="about-notices">Loading…</pre>
+      </details>
+      <form method="dialog"><button type="submit" class="primary">Close</button></form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
