@@ -8,7 +8,12 @@ import { createBlocksEditor } from './editor/blocksEditor';
 import { createCodeEditor } from './editor/codeEditor';
 import { createOutput } from './editor/output';
 import { createSync } from './editor/sync';
-import { createDownloader, saveHexFile } from './flash/download';
+import { createDownloader, saveHexFile, webSerialAvailable } from './flash/download';
+import { choosePort, UnsupportedBoardError } from './flash/ports';
+import { createSerialConnection } from './serial/connection';
+import { createMonitor } from './serial/monitor';
+import { sketchBaud } from './serial/parse';
+import { setupTabs } from './editor/tabs';
 import { starterProgram } from './project/starter';
 
 const $ = (id: string) => {
@@ -125,8 +130,71 @@ async function verify(): Promise<CompileResult> {
 
 verifyButton.addEventListener('click', () => void verify());
 
+// ── serial monitor and plotter ────────────────────────────────
+let baudChoice: 'auto' | number = 'auto';
+const monitorBaud = () => (baudChoice === 'auto' ? sketchBaud(sync.program()) : baudChoice);
+
+const connection = createSerialConnection({
+  onData: (bytes) => monitor.feed(bytes),
+  onStatus: (s) => monitor.status(s, connection.baud),
+});
+const monitor = createMonitor(
+  {
+    status: $('serial-status'),
+    baud: $('serial-baud') as HTMLSelectElement,
+    connect: $('serial-connect') as HTMLButtonElement,
+    clear: $('serial-clear') as HTMLButtonElement,
+    log: $('serial-log'),
+    form: $('serial-form') as HTMLFormElement,
+    input: $('serial-input') as HTMLInputElement,
+    canvas: $('plot-canvas') as HTMLCanvasElement,
+    legend: $('plot-legend'),
+    hint: $('plot-hint'),
+  },
+  {
+    async connect() {
+      if (!webSerialAvailable()) {
+        output.message('Reading from the board needs Chrome or Edge on a computer or Chromebook.', 'bad');
+        return;
+      }
+      try {
+        const port = connection.port ?? (await choosePort(navigator.serial));
+        if (port) await connection.attach(port, monitorBaud());
+      } catch (err) {
+        if (err instanceof UnsupportedBoardError) output.message(err.message, 'bad');
+        else throw err;
+      }
+    },
+    disconnect: () => connection.detach(),
+    send: (text) => connection.send(text),
+    setBaud(choice) {
+      baudChoice = choice;
+      void connection.setBaud(monitorBaud());
+    },
+  },
+);
+monitor.status('disconnected', connection.baud);
+if (webSerialAvailable()) {
+  // The same board plugged back in: keep reading without a click.
+  navigator.serial.addEventListener('connect', (e) => void connection.reconnected(e.target as SerialPort));
+}
+setupTabs(['tab-code', 'tab-serial', 'tab-plot'].map((id) => $(id) as HTMLButtonElement), (id) => {
+  if (id === 'tab-plot') monitor.redraw();
+});
+
 // ── download (flash the board over Web Serial) ────────────────
-const downloader = createDownloader({ verify, output, setBusy, saveHex: (r) => saveHexFile(r) });
+const downloader = createDownloader({
+  verify,
+  output,
+  setBusy,
+  saveHex: (r) => saveHexFile(r),
+  currentPort: () => connection.port,
+  beforeFlash: () => connection.release(),
+  onFlashed: (port) => {
+    // Reconnect the monitor on its own, at the new program's speed.
+    void connection.attach(port, monitorBaud()).then(() => monitor.note('— new program started —'));
+  },
+});
 downloadButton.addEventListener('click', () => void downloader.download());
 
 const about = $('about') as HTMLDialogElement;
@@ -149,7 +217,7 @@ setupDivider($('divider'), $('blocks'), () => {
 });
 
 // Handy while developing and for e2e tests; later steps read state through these.
-Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, downloader, lastBuild: () => lastBuild, compilerReady: () => compilerReady } });
+Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, downloader, connection, lastBuild: () => lastBuild, compilerReady: () => compilerReady } });
 
 function setupDivider(divider: HTMLElement, left: HTMLElement, onResize: () => void) {
   const setPct = (pct: number) => {

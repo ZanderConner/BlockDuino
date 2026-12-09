@@ -16,7 +16,11 @@ export type DownloadDeps = {
   };
   setBusy(busy: boolean): void;
   saveHex(result: Ok): void;
-  /** Called after a successful flash (step 6: reconnect the serial monitor). */
+  /** The port the serial monitor is using, if any (reused instead of asking). */
+  currentPort?(): SerialPort | undefined;
+  /** Free the port before flashing (the serial monitor holds it open). */
+  beforeFlash?(): Promise<void>;
+  /** Called after a successful flash, e.g. to reconnect the serial monitor. */
   onFlashed?(port: SerialPort): void;
 };
 
@@ -43,7 +47,8 @@ export function createDownloader(deps: DownloadDeps) {
       // Pick the port first: the browser only allows the picker right after a click.
       let port: SerialPort | null;
       try {
-        port = !opts.pickAgain && lastPort ? lastPort : await choosePort(navigator.serial, opts.pickAgain);
+        const known = opts.pickAgain ? undefined : (lastPort ?? deps.currentPort?.());
+        port = known ?? (await choosePort(navigator.serial, opts.pickAgain));
       } catch (err) {
         if (err instanceof UnsupportedBoardError) {
           output.message(err.message, 'bad', [{ label: 'Choose another board', onClick: () => void download({ pickAgain: true }) }]);
@@ -59,6 +64,7 @@ export function createDownloader(deps: DownloadDeps) {
       const result = await deps.verify();
       if (!result.ok) return; // verify() already shows the errors
 
+      await deps.beforeFlash?.();
       if (opts.manualReset) output.message('Press the reset button on the board now…');
       else output.flashing('write', 0);
       await flash(port, result.hex, (phase, pct) => output.flashing(phase, pct), { manualReset: opts.manualReset });

@@ -18,7 +18,7 @@ Build order from ARCHITECTURE.md:
 - [~] 3. Split editor: blocks -> C++ is live; the C++ view is read-only until step 8
 - [x] 4. Compiler: Verify builds the sketch in the browser (GCC as WebAssembly), cached offline
 - [x] 5. Flasher: Download puts the program on an Uno over Web Serial (STK500v1, verified read-back). Needs a real-board test.
-- [ ] 6. Serial monitor and plotter
+- [x] 6. Serial monitor and plotter: reconnect on their own after a flash; plotter reads the Arduino IDE format
 - [ ] 7. Simulator
 - [ ] 8. Text-to-blocks decompiler
 - [ ] 9. Projects and sharing
@@ -59,6 +59,7 @@ src/blocks/    block definitions, pins, toolbox (beginner + advanced)
 src/editor/    Blockly + Monaco setup, split view, sync controller, output strip
 src/compile/   compile(): worker, pipeline, diagnostics, header pack
 src/flash/     Intel HEX, STK500v1, Web Serial transport, port choice, Download flow
+src/serial/    serial monitor, plotter, port connection
 src/sw.ts      service worker (caches the compiler)
 scripts/       prepare-compiler (build-time), serve-dist (Pages-like server)
 src/project/   starter program (save/load arrives in step 9)

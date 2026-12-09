@@ -76,16 +76,35 @@ button:focus-visible, .divider:focus-visible { outline: 3px solid var(--accent);
 .blocks-pane { flex: 0 0 60%; }
 .code-pane { flex: 1; display: flex; flex-direction: column; background: var(--panel); }
 
-.pane-title {
-  flex: none;
-  padding: 6px 12px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  border-bottom: 1px solid var(--line);
+.tabs { flex: none; display: flex; border-bottom: 1px solid var(--line); }
+.tabs [role='tab'] {
+  border: 0; border-radius: 0; background: transparent; color: var(--muted);
+  border-bottom: 3px solid transparent; padding: 0 16px;
 }
+.tabs [role='tab'][aria-selected='true'] { color: var(--ink); border-bottom-color: var(--accent); }
 
 .code { flex: 1; min-height: 0; }
+.code[hidden], .serial-panel[hidden], .plot-panel[hidden] { display: none; }
+
+.serial-panel, .plot-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.serial-bar { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.serial-bar select { min-height: var(--tap); font: inherit; border-radius: 8px; border: 1px solid var(--line); padding: 0 8px; }
+.serial-status { flex: 1; min-width: 160px; font-size: 14px; color: var(--muted); }
+.serial-status::before { content: '●'; margin-right: 6px; color: #adb5bd; }
+.serial-status[data-state='connected']::before { color: #2b8a3e; }
+.serial-status[data-state='lost']::before, .serial-status[data-state='busy']::before { color: #c92a2a; }
+.serial-log {
+  flex: 1; min-height: 0; overflow: auto; padding: 8px 12px;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace; font-size: 14px; white-space: pre-wrap;
+}
+.serial-note { color: var(--muted); font-style: italic; font-family: system-ui, sans-serif; }
+.serial-send { flex: none; display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--line); }
+.serial-send input { flex: 1; min-height: var(--tap); font: inherit; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.plot-legend { flex: none; display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 12px; font-size: 14px; }
+.plot-legend-item i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.plot-canvas { flex: 1; min-height: 0; width: 100%; }
+.plot-hint { position: absolute; margin: 60px 24px; color: var(--muted); }
+.plot-panel { position: relative; }
 
 .divider {
   flex: none;
