@@ -8,6 +8,7 @@ import { createBlocksEditor } from './editor/blocksEditor';
 import { createCodeEditor } from './editor/codeEditor';
 import { createOutput } from './editor/output';
 import { createSync } from './editor/sync';
+import { createDownloader, saveHexFile } from './flash/download';
 import { starterProgram } from './project/starter';
 
 const $ = (id: string) => {
@@ -72,7 +73,8 @@ async function serviceWorkerReady(): Promise<void> {
 const cacheReady = serviceWorkerReady();
 
 // Prefetch after page load, with a "Getting the compiler ready…" bar.
-const startPrefetch = async () => {
+// Retries on its own a few times: school Wi-Fi drops downloads.
+const startPrefetch = async (attempt = 1): Promise<void> => {
   output.progress(0, 1);
   await cacheReady;
   return compiler
@@ -83,31 +85,49 @@ const startPrefetch = async () => {
       compilerReady = true;
       output.ready();
     })
-    .catch(() => output.message('The compiler could not be downloaded yet. It will try again when you press Verify.', 'bad'));
+    .catch(() => {
+      if (compilerReady) return;
+      if (attempt < 4) {
+        setTimeout(() => void startPrefetch(attempt + 1), 2000 * attempt);
+        return;
+      }
+      output.message('The compiler could not be downloaded yet. It will try again when you press Verify.', 'bad');
+    });
 };
 if (document.readyState === 'complete') void startPrefetch();
 else window.addEventListener('load', () => void startPrefetch(), { once: true });
 
 const verifyButton = $('btn-verify') as HTMLButtonElement;
+const downloadButton = $('btn-download') as HTMLButtonElement;
+const setBusy = (busy: boolean) => {
+  verifyButton.disabled = busy;
+  downloadButton.disabled = busy;
+};
 
 async function verify(): Promise<CompileResult> {
   const source = astToCpp(sync.program());
-  verifyButton.disabled = true;
+  const wasBusy = verifyButton.disabled;
+  setBusy(true);
   if (compilerReady) output.message('Checking your program…');
+  else output.waitForCompiler();
   try {
     await cacheReady; // start the compiler worker under the service worker
     const result = await compiler.compile(source);
     compilerReady = true;
-    output.result(result);
+    output.result(result, result.ok ? [{ label: 'Save .hex file', onClick: () => saveHexFile(result) }] : []);
     code.setErrors(result.ok ? [] : result.errors);
     lastBuild = result.ok ? { source, result } : undefined;
     return result;
   } finally {
-    verifyButton.disabled = false;
+    if (!wasBusy) setBusy(false);
   }
 }
 
 verifyButton.addEventListener('click', () => void verify());
+
+// ── download (flash the board over Web Serial) ────────────────
+const downloader = createDownloader({ verify, output, setBusy, saveHex: (r) => saveHexFile(r) });
+downloadButton.addEventListener('click', () => void downloader.download());
 
 const about = $('about') as HTMLDialogElement;
 $('btn-about').addEventListener('click', () => {
@@ -129,7 +149,7 @@ setupDivider($('divider'), $('blocks'), () => {
 });
 
 // Handy while developing and for e2e tests; later steps read state through these.
-Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, lastBuild: () => lastBuild } });
+Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, downloader, lastBuild: () => lastBuild, compilerReady: () => compilerReady } });
 
 function setupDivider(divider: HTMLElement, left: HTMLElement, onResize: () => void) {
   const setPct = (pct: number) => {

@@ -49,9 +49,13 @@ test('the C++ view is read-only until text-to-blocks exists', async ({ page }) =
   expect(await codeText(page)).not.toContain('xyz');
 });
 
-test('beginner mode by default; ?mode=advanced unlocks more blocks', async ({ page }) => {
+test('beginner mode by default', async ({ page }) => {
   await page.goto('./');
+  await expect(page.locator('.blocklyToolboxCategory', { hasText: 'Functions' })).toHaveCount(1);
   await expect(page.locator('.blocklyToolboxCategory', { hasText: 'C++' })).toHaveCount(0);
+});
+
+test('?mode=advanced unlocks more blocks', async ({ page }) => {
   await page.goto('./?mode=advanced');
   await expect(page.locator('.blocklyToolboxCategory', { hasText: 'C++' })).toHaveCount(1);
 });
