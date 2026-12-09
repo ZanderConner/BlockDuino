@@ -14,6 +14,8 @@ import { createSerialConnection } from './serial/connection';
 import { createMonitor } from './serial/monitor';
 import { sketchBaud } from './serial/parse';
 import { setupTabs } from './editor/tabs';
+import { createSimPanel } from './sim/panel';
+import { emptyCircuit, startSim } from './sim/sim';
 import { starterProgram } from './project/starter';
 
 const $ = (id: string) => {
@@ -107,6 +109,7 @@ const downloadButton = $('btn-download') as HTMLButtonElement;
 const setBusy = (busy: boolean) => {
   verifyButton.disabled = busy;
   downloadButton.disabled = busy;
+  ($('btn-run') as HTMLButtonElement).disabled = busy;
 };
 
 async function verify(): Promise<CompileResult> {
@@ -153,6 +156,7 @@ const monitor = createMonitor(
   },
   {
     async connect() {
+      if (simPanel.running) simPanel.stop();
       if (!webSerialAvailable()) {
         output.message('Reading from the board needs Chrome or Edge on a computer or Chromebook.', 'bad');
         return;
@@ -166,7 +170,11 @@ const monitor = createMonitor(
       }
     },
     disconnect: () => connection.detach(),
-    send: (text) => connection.send(text),
+    send: async (text) => {
+      const sim = simPanel.handle;
+      if (sim) sim.sendSerial(new TextEncoder().encode(text + '\n'));
+      else await connection.send(text);
+    },
     setBaud(choice) {
       baudChoice = choice;
       void connection.setBaud(monitorBaud());
@@ -178,9 +186,33 @@ if (webSerialAvailable()) {
   // The same board plugged back in: keep reading without a click.
   navigator.serial.addEventListener('connect', (e) => void connection.reconnected(e.target as SerialPort));
 }
-setupTabs(['tab-code', 'tab-serial', 'tab-plot'].map((id) => $(id) as HTMLButtonElement), (id) => {
+const tabs = setupTabs(['tab-code', 'tab-serial', 'tab-plot', 'tab-sim'].map((id) => $(id) as HTMLButtonElement), (id) => {
   if (id === 'tab-plot') monitor.redraw();
 });
+
+// ── simulator ─────────────────────────────────────────────────
+const runButton = $('btn-run') as HTMLButtonElement;
+const simPanel = createSimPanel({
+  uno: $('sim-uno'),
+  status: $('sim-status'),
+  stop: $('sim-stop') as HTMLButtonElement,
+  restart: $('sim-restart') as HTMLButtonElement,
+});
+$('sim-stop').addEventListener('click', () => monitor.status('disconnected', connection.baud));
+
+async function run() {
+  const result = await verify();
+  if (!result.ok) return;
+  // The same .hex the board would get (ARCHITECTURE.md hard constraint).
+  await connection.release(); // the serial pane now shows the simulator
+  const sim = startSim(result.hex, emptyCircuit());
+  simPanel.attach(sim);
+  sim.onSerial((bytes) => monitor.feed(bytes));
+  monitor.status('simulator', connection.baud);
+  monitor.note('— simulator started —');
+  tabs.select('tab-sim');
+}
+runButton.addEventListener('click', () => void run());
 
 // ── download (flash the board over Web Serial) ────────────────
 const downloader = createDownloader({
@@ -189,7 +221,10 @@ const downloader = createDownloader({
   setBusy,
   saveHex: (r) => saveHexFile(r),
   currentPort: () => connection.port,
-  beforeFlash: () => connection.release(),
+  beforeFlash: () => {
+    simPanel.stop();
+    return connection.release();
+  },
   onFlashed: (port) => {
     // Reconnect the monitor on its own, at the new program's speed.
     void connection.attach(port, monitorBaud()).then(() => monitor.note('— new program started —'));
@@ -217,7 +252,7 @@ setupDivider($('divider'), $('blocks'), () => {
 });
 
 // Handy while developing and for e2e tests; later steps read state through these.
-Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, downloader, connection, lastBuild: () => lastBuild, compilerReady: () => compilerReady } });
+Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, downloader, connection, simPanel, lastBuild: () => lastBuild, compilerReady: () => compilerReady } });
 
 function setupDivider(divider: HTMLElement, left: HTMLElement, onResize: () => void) {
   const setPct = (pct: number) => {

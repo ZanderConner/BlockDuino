@@ -173,16 +173,17 @@ export function createMonitor(els: MonitorEls, actions: MonitorActions) {
       if (plotted) queueDraw();
     },
 
-    status(s: ConnectionStatus, baud: number) {
+    status(s: ConnectionStatus | 'simulator', baud: number) {
       connected = s === 'connected';
       els.connect.textContent = connected ? 'Disconnect' : 'Connect to board';
-      els.input.disabled = !connected;
+      els.input.disabled = !connected && s !== 'simulator';
       els.status.dataset.state = s;
       els.status.textContent = {
         connected: `Connected to the board at ${baud} baud`,
         disconnected: 'Not connected',
         lost: 'The board was unplugged. Plug it back in to keep reading.',
         busy: 'The board is busy. Close other tabs or programs that use it, then press Connect.',
+        simulator: 'Showing the simulator',
       }[s];
     },
 

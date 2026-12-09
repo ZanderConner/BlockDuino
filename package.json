@@ -18,6 +18,8 @@
   },
   "dependencies": {
     "@horang-corp/avr-gcc-wasm": "0.2.0",
+    "@wokwi/elements": "1.9.2",
+    "avr8js": "0.21.1",
     "blockly": "13.5.1",
     "monaco-editor": "0.58.0"
   },

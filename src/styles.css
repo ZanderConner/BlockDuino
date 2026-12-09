@@ -100,6 +100,11 @@ button:focus-visible, .divider:focus-visible { outline: 3px solid var(--accent);
 .serial-note { color: var(--muted); font-style: italic; font-family: system-ui, sans-serif; }
 .serial-send { flex: none; display: flex; gap: 8px; padding: 8px; border-top: 1px solid var(--line); }
 .serial-send input { flex: 1; min-height: var(--tap); font: inherit; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.sim-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sim-panel[hidden] { display: none; }
+.sim-bar { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.sim-status { flex: 1; font-size: 14px; color: var(--muted); }
+.sim-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; }
 .plot-legend { flex: none; display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 12px; font-size: 14px; }
 .plot-legend-item i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .plot-canvas { flex: 1; min-height: 0; width: 100%; }
