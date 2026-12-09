@@ -1,35 +1,16 @@
 // Runs the real WebAssembly AVR toolchain in node. Slow-ish (seconds), but it
 // is the only proof that blocks -> C++ -> .hex actually works.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { astToCpp } from '../../src/ast/astToCpp';
-import { buildSketch, type CompilerManifest, type EmscriptenFactory, type ToolName, type ToolchainEnv } from '../../src/compile/build';
+import { buildSketch, type ToolchainEnv } from '../../src/compile/build';
 import { FLASH_BUDGET, countHexDataBytes } from '../../src/compile/toolchain';
 import type { CompileErr, CompileOk } from '../../src/compile/types';
-import { prepareCompiler } from '../../scripts/prepare-compiler.mjs';
 import { FIXTURES } from '../fixtures/programs';
+import { nodeToolchain } from './toolchain-env';
 
-const avr = fileURLToPath(new URL('../../public/avr/', import.meta.url));
 let env: ToolchainEnv;
-
 beforeAll(() => {
-  const manifest: CompilerManifest = prepareCompiler({ quiet: true });
-  const tools = new Map<ToolName, Promise<{ factory: EmscriptenFactory; wasm: WebAssembly.Module }>>();
-  env = {
-    manifest,
-    asset: async (p) => new Uint8Array(readFileSync(join(avr, 'assets', p))),
-    tool: (name) => {
-      if (!tools.has(name)) {
-        tools.set(name, (async () => ({
-          factory: (await import(pathToFileURL(join(avr, 'tools', `${name}.mjs`)).href)).default,
-          wasm: await WebAssembly.compile(readFileSync(join(avr, 'tools', `${name}.wasm`))),
-        }))());
-      }
-      return tools.get(name)!;
-    },
-  };
+  env = nodeToolchain();
 }, 300_000);
 
 const BLINK = `void setup() {
