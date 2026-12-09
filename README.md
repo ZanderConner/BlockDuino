@@ -17,7 +17,7 @@ Build order from ARCHITECTURE.md:
 - [x] 2. Blocks and the C++ generator
 - [~] 3. Split editor: blocks -> C++ is live; the C++ view is read-only until step 8
 - [x] 4. Compiler: Verify builds the sketch in the browser (GCC as WebAssembly), cached offline
-- [ ] 5. Flasher
+- [x] 5. Flasher: Download puts the program on an Uno over Web Serial (STK500v1, verified read-back). Needs a real-board test.
 - [ ] 6. Serial monitor and plotter
 - [ ] 7. Simulator
 - [ ] 8. Text-to-blocks decompiler
@@ -58,6 +58,7 @@ src/ast/       AST types, blocks<->AST, AST->C++
 src/blocks/    block definitions, pins, toolbox (beginner + advanced)
 src/editor/    Blockly + Monaco setup, split view, sync controller, output strip
 src/compile/   compile(): worker, pipeline, diagnostics, header pack
+src/flash/     Intel HEX, STK500v1, Web Serial transport, port choice, Download flow
 src/sw.ts      service worker (caches the compiler)
 scripts/       prepare-compiler (build-time), serve-dist (Pages-like server)
 src/project/   starter program (save/load arrives in step 9)
