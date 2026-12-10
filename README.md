@@ -46,33 +46,6 @@ namespace (loopback only, no root needed) where that cannot happen.
 
 `?mode=advanced` unlocks the full toolbox; beginners get the short one.
 
-## Deploy: GitHub Pages at https://blockduino.app (free)
-
-GitHub Pages hosts the site; the domain's DNS is at Cloudflare (ADR-0009).
-
-1. **Cloudflare** (zone `blockduino.app` → DNS → Records), all **DNS only**
-   (grey cloud, not proxied):
-   - four `A` records for `@`: `185.199.108.153`, `185.199.109.153`,
-     `185.199.110.153`, `185.199.111.153`
-   - four `AAAA` records for `@`: `2606:50c0:8000::153`, `2606:50c0:8001::153`,
-     `2606:50c0:8002::153`, `2606:50c0:8003::153`
-   - `CNAME` `www` → `zanderconner.github.io`
-2. **GitHub**: `gh auth login`, push this repo (public), then run
-   `scripts/setup-pages-domain.sh`. It sets Pages to build from GitHub Actions,
-   sets the custom domain and checks the DNS. (By hand: Settings → Pages →
-   Source = GitHub Actions, Custom domain = `blockduino.app`.)
-3. Push to `main`. `.github/workflows/deploy.yml` runs `npm ci`, `npm test`
-   and `npm run build`, then publishes `dist/`.
-4. When GitHub has issued the certificate (minutes to an hour), run
-   `scripts/setup-pages-domain.sh https` (or tick **Enforce HTTPS**).
-
-Optional but recommended: verify the domain under your GitHub account
-(Settings → Pages → Add a domain; add the TXT record it shows in Cloudflare),
-so no one else can point a Pages site at it.
-
-To host at `https://<user>.github.io/<repo>/` instead, build with
-`BASE_PATH=/<repo>/`.
-
 ## Layout
 
 ```text
