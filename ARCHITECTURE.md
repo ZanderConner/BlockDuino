@@ -28,7 +28,7 @@ A single static web app. Two Web Workers handle the heavy work (the compiler and
 | Flasher | In-repo STK500v1 over the Web Serial API |
 | Simulator CPU | avr8js in a Web Worker |
 | Simulator parts | @wokwi/elements web components |
-| Storage | IndexedDB (idb-keyval) + service worker cache |
+| Storage | None for student work: an ephemeral IDE (ADR-0007). The service worker caches the app and compiler |
 | Tests | Vitest (unit), Playwright (e2e, Chromium) |
 | Hosting | GitHub Pages, deployed by GitHub Actions |
 
@@ -42,7 +42,7 @@ A single static web app. Two Web Workers handle the heavy work (the compiler and
 /src/flash/       serial transport, stk500v1.ts, intel-hex.ts
 /src/sim/         cpu.worker.ts, circuit model, parts/ controllers, canvas
 /src/serial/      serial monitor + plotter (real port or simulator)
-/src/project/     save/load, export .ino/.hex, share links
+/src/project/     the starter program shown on load
 /src/sw.ts        service worker (app shell + compiler cache)
 /public/avr/      compiler tools/ + assets/ (copied at build)
 /tests/           unit + e2e; fixtures/ (sketches, hex, circuits)
@@ -79,9 +79,7 @@ interface PartController {
   tick(dtNs: number): void; reset(): void;
 }
 
-// src/project: saved in IndexedDB, exported as JSON, shared via URL fragment
-type Project = { version: 1; id: string; name: string; updated: number;
-                 blocks: object; source: string; circuit: Circuit };
+// Held in memory for the life of the tab only; nothing is saved (ADR-0007).
 type Circuit = { version: 1;
   parts: { id: string; type: string; x: number; y: number; props: object }[];
   wires: { from: string /* "part:pin" */; to: string; color: string }[] };
@@ -115,7 +113,7 @@ type Circuit = { version: 1;
 6. Serial monitor and plotter
 7. Simulator: CPU, then parts and wiring, then the circuit check
 8. Text-to-blocks decompiler
-9. Projects and sharing
+9. ~~Projects and sharing~~ dropped: the site is an ephemeral IDE (ADR-0007)
 10. Hardening (offline, accessibility, unsupported-browser screen)
 
 ## Subsystem details
@@ -173,7 +171,7 @@ The simulator runs the **same compiled .hex** that gets flashed to the board, on
 - **Parts:** [@wokwi/elements](https://github.com/wokwi/wokwi-elements) (MIT), a set of web components that draw an Uno, LEDs, buttons, servos and more. They only draw the parts; the logic that drives each one from pin states is ours to write.
 - **Circuit model:** a simple netlist (part pin to Uno pin), not SPICE. Digital pins drive or read logic levels; analog parts inject a value into the ADC; PWM duty is measured from the timer registers.
 - **Same serial pane:** the simulated USART feeds the existing serial monitor and plotter, so `Serial.println` works the same in both modes.
-- **Saved with the project:** the circuit is stored as JSON next to the blocks and code. The teacher can hand out starter circuits as share links.
+- **Not saved:** like the program, the circuit lives only as long as the browser tab (ADR-0007).
 
 ### Parts for v1
 

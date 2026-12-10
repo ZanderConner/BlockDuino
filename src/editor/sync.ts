@@ -35,7 +35,7 @@ export type SyncOptions = {
 
 export type Sync = {
   program(): Program;
-  /** Replace everything, e.g. when a project is opened. */
+  /** Replace the whole program (the starter on load, a test fixture). */
   load(p: Program): void;
 };
 

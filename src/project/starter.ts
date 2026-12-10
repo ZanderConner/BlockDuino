@@ -1,6 +1,6 @@
 import type { Program } from '../ast/types';
 
-/** The program a new project starts with: Blink, the "hello world" of Arduino. */
+/** The program shown on load: Blink, the "hello world" of Arduino. */
 export function starterProgram(): Program {
   const call = (callee: string, ...args: string[]) => ({
     kind: 'expr' as const,
