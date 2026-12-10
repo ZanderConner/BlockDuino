@@ -102,9 +102,40 @@ button:focus-visible, .divider:focus-visible { outline: 3px solid var(--accent);
 .serial-send input { flex: 1; min-height: var(--tap); font: inherit; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
 .sim-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sim-panel[hidden] { display: none; }
-.sim-bar { flex: none; display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.sim-status { flex: 1; font-size: 14px; color: var(--muted); }
-.sim-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 12px; }
+.sim-bar { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.sim-bar select { min-height: var(--tap); font: inherit; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.sim-props { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.sim-spacer { flex: 1; }
+.sim-status { flex: none; margin: 0; padding: 4px 10px; font-size: 14px; color: var(--muted); min-height: 1.5em; }
+.sim-warnings { flex: none; margin: 0 8px 4px; padding: 6px 10px; background: var(--warn-bg); color: var(--warn-ink); border-radius: 6px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; }
+.sim-warnings[hidden] { display: none; }
+.sim-warnings p { margin: 0; font-weight: 600; width: 100%; }
+.sim-warnings ul { margin: 0; padding-left: 20px; flex: 1; }
+.sim-warnings button { min-height: 32px; }
+.sim-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #eef1f6; outline: none; touch-action: none; }
+.sim-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.circuit { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.circuit .part { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; cursor: grab; border-radius: 4px; }
+.circuit .part.uno { cursor: default; }
+.circuit .part.selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+.circuit .part.warn { outline: 2px dashed #d97a00; outline-offset: 2px; }
+.circuit .part-el { display: block; }
+.circuit .part-label { font-size: 7px; color: var(--muted); line-height: 1; margin-top: 1px; user-select: none; }
+.circuit .part-control { width: 90px; height: 14px; margin: 2px 0 0; cursor: pointer; }
+.circuit .part-value { font-size: 7px; color: var(--ink); user-select: none; }
+.locked .circuit .part { cursor: default; }
+.circuit svg.wires { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.wire .line { stroke-width: 2; stroke-linecap: round; }
+.wire .hit { stroke: transparent; stroke-width: 8; pointer-events: stroke; cursor: pointer; }
+.wire.selected .line { stroke-width: 3.5; stroke-dasharray: 5 3; }
+.locked .wire .hit { pointer-events: none; }
+g.pin .hit { fill: transparent; pointer-events: all; cursor: crosshair; }
+g.pin .dot { fill: rgba(10, 124, 186, 0.15); stroke: rgba(10, 124, 186, 0.7); stroke-width: 0.6; pointer-events: none; }
+g.pin:hover .dot { r: 3.4px; fill: rgba(10, 124, 186, 0.7); }
+g.pin.pending .dot { r: 3.4px; fill: var(--accent); }
+.zoom-bar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; z-index: 2; }
+.zoom-bar button { min-width: var(--tap); background: var(--panel); }
+line.rubber { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
 .plot-legend { flex: none; display: flex; gap: 14px; flex-wrap: wrap; padding: 8px 12px; font-size: 14px; }
 .plot-legend-item i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .plot-canvas { flex: 1; min-height: 0; width: 100%; }
