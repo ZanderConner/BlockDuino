@@ -75,4 +75,16 @@ test.describe('compiler', () => {
       }), { timeout: 20_000 })
       .toBeGreaterThanOrEqual(20);
   });
+
+  test('a failed compiler download is explained, not reported as a mistake in the program', async ({ page }) => {
+    test.setTimeout(90_000);
+    // Block the compiler files (no service worker yet in a fresh context, so this reaches the network).
+    await page.context().route('**/avr/**', (route) => route.abort('internetdisconnected'));
+    await page.goto('./');
+    await page.locator('#btn-verify').click();
+    await expect(page.locator('#output-text')).toContainText('could not download the compiler', { timeout: 60_000 });
+    await expect(page.locator('#output-text')).not.toContainText('problem in the program');
+    await expect(page.locator('#output-errors li:not(.output-log)')).toHaveCount(0);
+    await expect(page.locator('#output-errors summary')).toHaveText('Details for your teacher');
+  });
 });

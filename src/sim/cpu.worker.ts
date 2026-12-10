@@ -10,9 +10,10 @@ export type SimRequest =
   | { type: 'reset' }
   | { type: 'input'; pin: number; high: boolean | null }
   | { type: 'analog'; channel: number; volts: number }
-  | { type: 'serial'; bytes: Uint8Array };
+  | { type: 'serial'; bytes: Uint8Array }
+  | { type: 'ultrasonic'; sensors: { trig: number; echo: number; cm: number }[] };
 
-export type PinReport = { pin: number; high: boolean; duty: number; mode: 'output' | 'input' | 'input-pullup' };
+export type PinReport = { pin: number; high: boolean; duty: number; freq: number; mode: 'output' | 'input' | 'input-pullup' };
 export type SimReply =
   | { type: 'frame'; pins: PinReport[]; serial: number[]; millis: number; speed: number }
   | { type: 'error'; message: string };
@@ -33,16 +34,22 @@ let speed = 1;
 let lastSample = { real: 0, sim: 0 };
 let inputs = new Map<number, boolean | null>();
 let analog = new Map<number, number>();
+let sensors: { trig: number; echo: number; cm: number }[] = [];
 
 function boot() {
   uno = new UnoMachine(hex);
   uno.onSerial((b) => serialOut.push(b));
   for (const [pin, high] of inputs) uno.setInput(pin, high);
   for (const [ch, v] of analog) uno.setAnalog(ch, v);
+  applySensors();
   realStart = performance.now();
   simStart = 0;
   speed = 1;
   lastSample = { real: realStart, sim: 0 };
+}
+
+function applySensors() {
+  uno?.setUltrasonic(sensors.map((s) => ({ trig: s.trig, echo: s.echo, cm: () => s.cm })));
 }
 
 function report(force = false) {
@@ -53,7 +60,7 @@ function report(force = false) {
   const pins: PinReport[] = [];
   const window = (CPU_HZ / 1000) * 20; // 20 ms: smooth enough for LED brightness
   for (let pin = 0; pin < 20; pin++) {
-    pins.push({ pin, high: uno.isHigh(pin), duty: uno.duty(pin, window), mode: uno.pinMode(pin) });
+    pins.push({ pin, high: uno.isHigh(pin), duty: uno.duty(pin, window), freq: uno.frequency(pin, window), mode: uno.pinMode(pin) });
   }
   // Smoothed speed over recent reports (not since start, which lags).
   const dReal = now - lastSample.real;
@@ -91,6 +98,7 @@ scope.addEventListener('message', (e: MessageEvent<SimRequest>) => {
       hex = m.hex;
       inputs = new Map();
       analog = new Map();
+      sensors = [];
       boot();
       running = true;
       slice();
@@ -114,5 +122,15 @@ scope.addEventListener('message', (e: MessageEvent<SimRequest>) => {
     case 'serial':
       uno?.serialInput(m.bytes);
       break;
+    case 'ultrasonic': {
+      // Same wiring: just update distances (keeps an echo in flight intact).
+      const same = m.sensors.length === sensors.length && m.sensors.every((s, i) => s.trig === sensors[i]!.trig && s.echo === sensors[i]!.echo);
+      if (same) m.sensors.forEach((s, i) => (sensors[i]!.cm = s.cm));
+      else {
+        sensors = m.sensors.map((s) => ({ ...s }));
+        applySensors();
+      }
+      break;
+    }
   }
 });

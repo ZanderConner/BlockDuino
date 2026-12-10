@@ -53,11 +53,16 @@
         </div>
         <div class="sim-panel" id="sim-panel" role="tabpanel" aria-labelledby="tab-sim" hidden>
           <div class="sim-bar">
-            <span class="sim-status" id="sim-status">Press Run to try your program here, without a board.</span>
+            <select id="sim-add" aria-label="Add a part"></select>
+            <span class="sim-props" id="sim-props"></span>
+            <button type="button" id="sim-delete" disabled>Delete</button>
+            <span class="sim-spacer"></span>
             <button type="button" id="sim-restart" disabled>Restart</button>
             <button type="button" id="sim-stop" disabled>Stop</button>
           </div>
-          <div class="sim-stage" id="sim-stage"><wokwi-arduino-uno id="sim-uno"></wokwi-arduino-uno></div>
+          <p class="sim-status" id="sim-status" aria-live="polite"></p>
+          <div class="sim-warnings" id="sim-warnings" role="status" hidden></div>
+          <div class="sim-stage" id="sim-stage" aria-label="Circuit"></div>
         </div>
         <div class="plot-panel" id="plot-panel" role="tabpanel" aria-labelledby="tab-plot" hidden>
           <div class="plot-legend" id="plot-legend"></div>

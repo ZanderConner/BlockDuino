@@ -15,7 +15,8 @@ import { createMonitor } from './serial/monitor';
 import { sketchBaud } from './serial/parse';
 import { setupTabs } from './editor/tabs';
 import { createSimPanel } from './sim/panel';
-import { emptyCircuit, startSim } from './sim/sim';
+import { checkCircuit } from './sim/check';
+import { startSim } from './sim/sim';
 import { starterProgram } from './project/starter';
 
 const $ = (id: string) => {
@@ -193,19 +194,27 @@ const tabs = setupTabs(['tab-code', 'tab-serial', 'tab-plot', 'tab-sim'].map((id
 // ── simulator ─────────────────────────────────────────────────
 const runButton = $('btn-run') as HTMLButtonElement;
 const simPanel = createSimPanel({
-  uno: $('sim-uno'),
+  stage: $('sim-stage'),
   status: $('sim-status'),
   stop: $('sim-stop') as HTMLButtonElement,
   restart: $('sim-restart') as HTMLButtonElement,
+  add: $('sim-add') as HTMLSelectElement,
+  remove: $('sim-delete') as HTMLButtonElement,
+  props: $('sim-props'),
+  warnings: $('sim-warnings'),
 });
 $('sim-stop').addEventListener('click', () => monitor.status('disconnected', connection.baud));
 
 async function run() {
+  simPanel.unlockSound();
   const result = await verify();
   if (!result.ok) return;
   // The same .hex the board would get (ARCHITECTURE.md hard constraint).
   await connection.release(); // the serial pane now shows the simulator
-  const sim = startSim(result.hex, emptyCircuit());
+  const circuit = simPanel.canvas.get();
+  // Warn about wiring mistakes, but never block the run.
+  simPanel.showWarnings(checkCircuit(circuit, astToCpp(sync.program())));
+  const sim = startSim(result.hex, circuit);
   simPanel.attach(sim);
   sim.onSerial((bytes) => monitor.feed(bytes));
   monitor.status('simulator', connection.baud);

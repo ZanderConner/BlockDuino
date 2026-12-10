@@ -22,7 +22,7 @@ class FakeWorker {
 
 const frame = (over: Partial<Extract<SimReply, { type: 'frame' }>> = {}): SimReply => ({
   type: 'frame',
-  pins: Array.from({ length: 20 }, (_, pin) => ({ pin, high: false, duty: 0, mode: 'input' as const })),
+  pins: Array.from({ length: 20 }, (_, pin) => ({ pin, high: false, duty: 0, freq: 0, mode: 'input' as const })),
   serial: [],
   millis: 0,
   speed: 1,
@@ -45,7 +45,7 @@ describe('startSim', () => {
     sim.onPins((p) => pins.push(p[13]!.high));
     w.reply(frame({ serial: [104, 105], speed: 0.8 }));
     const lit = frame();
-    if (lit.type === 'frame') lit.pins[13] = { pin: 13, high: true, duty: 1, mode: 'output' };
+    if (lit.type === 'frame') lit.pins[13] = { pin: 13, high: true, duty: 1, freq: 0, mode: 'output' };
     w.reply(lit);
     expect(got).toEqual([[104, 105]]);
     expect(pins).toEqual([false, true]);
@@ -68,5 +68,43 @@ describe('startSim', () => {
     sim.stop();
     expect(w.sent.map((m) => m.type)).toEqual(['start', 'reset', 'input', 'serial', 'stop']);
     expect(w.terminated).toBe(true);
+  });
+
+  it('pressing a wired button drives its pin; releasing lets it float', () => {
+    const w = new FakeWorker();
+    const circuit = {
+      version: 1 as const,
+      parts: [{ id: 'b1', type: 'pushbutton', x: 0, y: 0, props: {} }],
+      wires: [{ from: 'b1:1.l', to: 'uno:2', color: 'green' }, { from: 'b1:2.l', to: 'uno:GND.1', color: 'black' }],
+    };
+    const sim = startSimWith(() => w, ':00000001FF', circuit);
+    const inputs = () => w.sent.filter((m) => m.type === 'input' && m.pin === 2);
+    expect(inputs()).toEqual([]); // released: floats, like every pin after reset
+    sim.setInput('b1', 1);
+    expect(inputs().at(-1)).toEqual({ type: 'input', pin: 2, high: false });
+    sim.setInput('b1', 0);
+    expect(inputs().at(-1)).toEqual({ type: 'input', pin: 2, high: null });
+    const before = w.sent.length;
+    w.reply(frame()); // nothing changed: no new messages
+    expect(w.sent.length).toBe(before);
+  });
+
+  it('turns pin frames into part views (an LED on pin 13)', () => {
+    const w = new FakeWorker();
+    const circuit = {
+      version: 1 as const,
+      parts: [{ id: 'led1', type: 'led', x: 0, y: 0, props: {} }],
+      wires: [{ from: 'led1:A', to: 'uno:13', color: 'red' }, { from: 'led1:C', to: 'uno:GND.1', color: 'black' }],
+    };
+    const sim = startSimWith(() => w, ':00000001FF', circuit);
+    const seen: number[] = [];
+    sim.onParts((views) => {
+      const v = views.get('led1');
+      if (v?.kind === 'led') seen.push(v.brightness);
+    });
+    const lit = frame();
+    if (lit.type === 'frame') lit.pins[13] = { pin: 13, high: true, duty: 1, freq: 0, mode: 'output' };
+    w.reply(lit);
+    expect(seen).toEqual([1]);
   });
 });
