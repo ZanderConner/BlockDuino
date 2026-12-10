@@ -101,6 +101,13 @@ export function createOutput(els: {
         }
         return;
       }
+      // Errors with no line (the compiler could not download, took too long…)
+      // are not mistakes in the program: say just what happened.
+      if (r.errors.every((e) => e.line <= 0) && r.errors.length === 1) {
+        say(r.errors[0]!.message, 'bad');
+        if (r.log.trim()) details('Details for your teacher', r.log);
+        return;
+      }
       say(r.errors.length === 1 ? 'There is a problem in the program:' : `There are ${r.errors.length} problems in the program:`, 'bad');
       for (const e of r.errors) {
         const li = document.createElement('li');
