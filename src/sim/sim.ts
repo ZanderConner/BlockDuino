@@ -4,7 +4,7 @@
 import type { PinReport, SimReply, SimRequest } from './cpu.worker';
 import { solve, type PartView, type PinInput } from './solve';
 
-/** Saved with the project (ARCHITECTURE.md). */
+/** The wiring on the Simulator tab. Kept in memory only (ADR-0007). */
 export type Circuit = {
   version: 1;
   parts: { id: string; type: string; x: number; y: number; props: object }[];

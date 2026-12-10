@@ -21,7 +21,7 @@ Build order from ARCHITECTURE.md:
 - [x] 6. Serial monitor and plotter: reconnect on their own after a flash; plotter reads the Arduino IDE format
 - [x] 7. Simulator: Run executes the same .hex on avr8js; drag in parts, wire them, circuit check warns about wiring mistakes
 - [ ] 8. Text-to-blocks decompiler
-- [ ] 9. Projects and sharing
+- ~~9. Projects and sharing~~ dropped: an ephemeral IDE, nothing is saved (ADR-0007)
 - [ ] 10. Hardening
 
 ## Develop
@@ -63,7 +63,7 @@ src/serial/    serial monitor, plotter, port connection
 src/sim/       UnoMachine (avr8js), CPU worker, startSim(), Simulator tab
 src/sw.ts      service worker (caches the compiler)
 scripts/       prepare-compiler (build-time), serve-dist (Pages-like server)
-src/project/   starter program (save/load arrives in step 9)
+src/project/   the starter program (Blink) shown on load
 tests/unit/    Vitest
 tests/integration/ the real WebAssembly toolchain, in node
 tests/e2e/     Playwright (Chromium)
