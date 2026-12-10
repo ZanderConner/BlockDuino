@@ -88,7 +88,7 @@ type Circuit = { version: 1;
 ### Data flow
 
 1. An edit in blocks or text updates the shared AST. The other view is regenerated from it: blocks to text at once, text to blocks 500 ms after typing stops.
-2. Verify, Download and Run all call `astToCpp`, then the compiler worker, which returns one `.hex`.
+2. Verify, Download and Run all compile the C++ shown in the text view (which is `astToCpp` of the AST after any blocks edit; see ADR-0008), through the compiler worker, which returns one `.hex`.
 3. **Download** sends the `.hex` through the flasher, over Web Serial, to the Uno. **Run** loads the same `.hex` into the simulator worker.
 4. The serial pane reads from whichever is active: the real port or the simulated USART.
 
