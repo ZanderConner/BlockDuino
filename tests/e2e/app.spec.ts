@@ -90,6 +90,6 @@ test('About shows the GPL compiler notices (licence requirement)', async ({ page
 
 test('unknown paths come back to the app, keeping ?mode', async ({ page }) => {
   await page.goto('./some/deep/link?mode=advanced');
-  await expect(page).toHaveURL(/\/BlockDuino\/\?mode=advanced$/);
+  await expect(page).toHaveURL(/^http:\/\/localhost:4173\/\?mode=advanced$/);
   await expect(page.locator('.blocklySvg').first()).toBeVisible();
 });

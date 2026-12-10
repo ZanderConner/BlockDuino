@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { prepareCompiler } from './scripts/prepare-compiler.mjs';
 
-// GitHub Pages serves the site at https://<user>.github.io/<repo>/.
-// Override with BASE_PATH=/ for a custom domain.
-const base = process.env.BASE_PATH ?? '/BlockDuino/';
+// Served at the root of https://blockduino.app (GitHub Pages, custom domain; ADR-0009).
+// For a plain https://<user>.github.io/<repo>/ site, build with BASE_PATH=/<repo>/.
+const base = process.env.BASE_PATH ?? '/';
 const root = fileURLToPath(new URL('.', import.meta.url));
 
 /**

@@ -203,15 +203,15 @@ Chromebooks suit this design. Chrome on ChromeOS has Web Serial, so students ins
 Ask for these in the Google Admin console (Chrome user and browser settings). Send the IT request early, because it is usually the slowest step.
 
 1. **Don't block serial.** `DefaultSerialGuardSetting` must be "ask" (3), not "block" (2). A narrower option: leave the default and add your site to `SerialAskForUrls`.
-2. **Optional, smoother for kids:** `SerialAllowUsbDevicesForUrls` with your site and vendor IDs `0x2341` (Arduino), `0x1A86` (CH340), `0x0403` (FTDI). The site gets permission to those boards without the port-picker prompt. Only the origin (scheme, host, port) counts.
-3. **Allow the domain in the web filter** (GoGuardian, Securly, Lightspeed, etc.) for \<user>.github.io or your custom domain.
+2. **Optional, smoother for kids:** `SerialAllowUsbDevicesForUrls` with `https://blockduino.app` and vendor IDs `0x2341` (Arduino), `0x1A86` (CH340), `0x0403` (FTDI). The site gets permission to those boards without the port-picker prompt. Only the origin (scheme, host, port) counts.
+3. **Allow the domain in the web filter** (GoGuardian, Securly, Lightspeed, etc.) for `blockduino.app`.
 
 ### Hosting
 
 - **GitHub Pages, $0:** a public repo, and Settings → Pages → Source = GitHub Actions. On every push to `main`, the workflow runs `npm ci`, `npm test` and `npm run build`, then `actions/upload-pages-artifact` and `actions/deploy-pages`.
-- **URL:** `https://<user>.github.io/<repo>/` over HTTPS, which Web Serial requires. Set Vite's `base` to `/<repo>/`. Add a `404.html` that redirects to `index.html`, because Pages has no single-page-app routing.
+- **URL:** `https://blockduino.app` (custom domain on GitHub Pages, DNS at Cloudflare; ADR-0009) over HTTPS, which Web Serial requires. Vite's `base` is `/`. Add a `404.html` that redirects to `index.html`, because Pages has no single-page-app routing.
 - **Limits:** Pages sites are capped at 1 GB, with a soft limit of 100 GB of bandwidth a month. About 60 MB of compiler plus the app, cached, is well inside both for a club.
-- **Custom domain (optional):** if the district filter blocks `*.github.io`, point a domain at Pages.
+- **Custom domain:** `blockduino.app` also avoids district filters that block `*.github.io`.
 
 ### Classroom hardware
 

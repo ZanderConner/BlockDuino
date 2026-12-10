@@ -7,7 +7,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const port = Number(process.argv[2] ?? 4173);
-const base = process.env.BASE_PATH ?? '/BlockDuino/';
+const base = process.env.BASE_PATH ?? '/';
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 
 const TYPES = {
