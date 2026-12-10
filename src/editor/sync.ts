@@ -30,6 +30,8 @@ export type SyncOptions = {
   onBanner: (message: string | null) => void;
   /** Called whenever the shared AST changes. */
   onProgram?: (p: Program) => void;
+  /** Ranges of the text that became grey raw C++ blocks (empty after the text is regenerated). */
+  onUnsupported?: (ranges: Range[]) => void;
   debounceMs?: number;
 };
 
@@ -37,10 +39,13 @@ export type Sync = {
   program(): Program;
   /** Replace the whole program (the starter on load, a test fixture). */
   load(p: Program): void;
+  /** The C++ parser has loaded: the text view becomes editable. */
+  setParser(parse: CppParser): void;
 };
 
 export function createSync(opts: SyncOptions): Sync {
-  const { blocks, text, parse, onBanner, onProgram, debounceMs = 500 } = opts;
+  const { blocks, text, onBanner, onProgram, onUnsupported, debounceMs = 500 } = opts;
+  let parse = opts.parse;
   let current: Program = blocks.getProgram();
   let writingText = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -54,6 +59,7 @@ export function createSync(opts: SyncOptions): Sync {
     } finally {
       writingText = false;
     }
+    onUnsupported?.([]);
   };
 
   const update = (p: Program) => {
@@ -61,7 +67,39 @@ export function createSync(opts: SyncOptions): Sync {
     onProgram?.(p);
   };
 
+  /** The C++ has edits the blocks do not show yet (parse pending, or it had a mistake). */
+  let textAhead = false;
+  let mistake = '';
+
+  /** Turn the C++ into blocks now. Returns false if it has a mistake. */
+  const parseText = (): boolean => {
+    clearTimeout(timer);
+    let p: Program;
+    try {
+      const result = parse!(text.getText());
+      p = result.program;
+      onUnsupported?.(result.unsupported);
+    } catch (err) {
+      mistake = (err as Error).message;
+      onBanner(`The blocks did not change, because the C++ has a mistake: ${mistake}`);
+      return false;
+    }
+    textAhead = false;
+    onBanner(null);
+    update(p);
+    blocks.setProgram(p);
+    return true;
+  };
+
   blocks.onChange(() => {
+    if (textAhead) {
+      // The student's latest work is the C++: never overwrite it from out-of-date blocks.
+      if (!parseText()) {
+        blocks.setProgram(current);
+        onBanner(`Fix the mistake in the C++ first, then you can change the blocks. ${mistake}`);
+      }
+      return;
+    }
     clearTimeout(timer);
     const p = blocks.getProgram();
     update(p);
@@ -72,19 +110,9 @@ export function createSync(opts: SyncOptions): Sync {
   text.setReadOnly(!parse);
   text.onChange(() => {
     if (writingText || !parse) return;
+    textAhead = true;
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      let p: Program;
-      try {
-        p = parse(text.getText()).program;
-      } catch (err) {
-        onBanner(`The blocks did not change, because the C++ has a mistake: ${(err as Error).message}`);
-        return;
-      }
-      onBanner(null);
-      update(p);
-      blocks.setProgram(p);
-    }, debounceMs);
+    timer = setTimeout(parseText, debounceMs);
   });
 
   writeText(current);
@@ -93,9 +121,14 @@ export function createSync(opts: SyncOptions): Sync {
     program: () => current,
     load(p) {
       clearTimeout(timer);
+      textAhead = false;
       blocks.setProgram(p);
       update(blocks.getProgram());
       writeText(current);
+    },
+    setParser(p) {
+      parse = p;
+      text.setReadOnly(false);
     },
   };
 }

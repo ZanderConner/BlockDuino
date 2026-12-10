@@ -42,11 +42,14 @@ test('editing a block updates the C++ at once', async ({ page }) => {
   await expect.poll(() => codeText(page)).toContain('delay(250);');
 });
 
-test('the C++ view is read-only until text-to-blocks exists', async ({ page }) => {
+test('the C++ view takes typing once the C++ reader has loaded', async ({ page }) => {
   await page.goto('./');
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { blockduino: { code: { editor: { getRawOptions(): { readOnly?: boolean } } } } }).blockduino.code.editor.getRawOptions().readOnly))
+    .toBe(false);
   await page.locator('.code .view-lines').click();
   await page.keyboard.type('xyz');
-  expect(await codeText(page)).not.toContain('xyz');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { blockduino: { code: { getText(): string } } }).blockduino.code.getText())).toContain('xyz');
 });
 
 test('beginner mode by default', async ({ page }) => {
@@ -85,8 +88,8 @@ test('About shows the GPL compiler notices (licence requirement)', async ({ page
   await expect(page.locator('#about')).toBeHidden();
 });
 
-test('unknown paths come back to the app, keeping the share-link fragment', async ({ page }) => {
-  await page.goto('./some/deep/link#project=abc');
-  await expect(page).toHaveURL(/\/BlockDuino\/#project=abc$/);
+test('unknown paths come back to the app, keeping ?mode', async ({ page }) => {
+  await page.goto('./some/deep/link?mode=advanced');
+  await expect(page).toHaveURL(/\/BlockDuino\/\?mode=advanced$/);
   await expect(page.locator('.blocklySvg').first()).toBeVisible();
 });
