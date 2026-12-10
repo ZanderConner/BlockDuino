@@ -19,7 +19,7 @@ Build order from ARCHITECTURE.md:
 - [x] 4. Compiler: Verify builds the sketch in the browser (GCC as WebAssembly), cached offline
 - [x] 5. Flasher: Download puts the program on an Uno over Web Serial (STK500v1, verified read-back). Needs a real-board test.
 - [x] 6. Serial monitor and plotter: reconnect on their own after a flash; plotter reads the Arduino IDE format
-- [~] 7. Simulator: CPU done (Run executes the same .hex on avr8js, virtual Uno, serial); parts, wiring and circuit check next
+- [x] 7. Simulator: Run executes the same .hex on avr8js; drag in parts, wire them, circuit check warns about wiring mistakes
 - [ ] 8. Text-to-blocks decompiler
 - [ ] 9. Projects and sharing
 - [ ] 10. Hardening
