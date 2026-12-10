@@ -91,3 +91,20 @@ tests/integration/ the real WebAssembly toolchain, in node
 tests/e2e/     Playwright (Chromium)
 tests/fixtures/ programs used by the round-trip tests
 ```
+
+## Contributing
+
+Contributions are welcome: bug reports, block ideas, tested clone boards,
+translations and code. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, how
+we work (tests first, one branch per change, ADRs for decisions) and the rules
+the code keeps for students on school Chromebooks.
+
+## Licence
+
+BlockDuino's own code is released under the [MIT licence](LICENSE).
+
+It runs third-party software under its own licences: the compiler (GCC and
+GNU binutils, GPL-3.0-or-later, via `@horang-corp/avr-gcc-wasm`), avr-libc,
+and the Arduino AVR core with the Servo and Wire libraries (LGPL), all
+downloaded as separate files and listed in the app's About dialog; Blockly
+(Apache-2.0); Monaco, avr8js, @wokwi/elements and tree-sitter (MIT).
