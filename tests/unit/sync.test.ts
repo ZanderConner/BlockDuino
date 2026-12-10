@@ -86,4 +86,58 @@ describe('sync controller', () => {
     createSync({ blocks, text, onBanner: () => {} });
     expect(text.readOnly).toBe(true);
   });
+
+  it('a blocks edit right after typing C++ never throws the typed C++ away', () => {
+    const { blocks, text } = fakes();
+    const typed = { ...emptyProgram(), setup: [{ kind: 'raw' as const, text: '// mine' }] };
+    const parse = vi.fn(() => ({ program: typed, unsupported: [] }));
+    createSync({ blocks, text, parse, onBanner: () => {} });
+    text.userTypes('void setup() {\n  // mine\n}\n');
+    vi.advanceTimersByTime(200); // still within the 500 ms pause
+    blocks.userEdits(blink); // an edit to the old, not-yet-updated blocks
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(text.value).toBe('void setup() {\n  // mine\n}\n');
+    expect(blocks.program).toEqual(typed);
+    vi.advanceTimersByTime(1000);
+    expect(parse).toHaveBeenCalledTimes(1);
+  });
+
+  it('a blocks edit while the C++ has a mistake is undone, and the C++ is kept', () => {
+    const { blocks, text } = fakes();
+    const banners: (string | null)[] = [];
+    const parse = () => {
+      throw new Error('Line 2: a ";" is missing.');
+    };
+    createSync({ blocks, text, parse, onBanner: (m: string | null) => banners.push(m) });
+    const before = blocks.program;
+    text.userTypes('void setup() {\n  delay(1)\n}\n');
+    vi.advanceTimersByTime(500);
+    blocks.userEdits(blink);
+    expect(text.value).toBe('void setup() {\n  delay(1)\n}\n');
+    expect(blocks.program).toEqual(before);
+    expect(banners.at(-1)).toMatch(/Fix the mistake in the C\+\+ first.*Line 2/);
+  });
+
+  it('makes the text editable once the parser has loaded', () => {
+    const { blocks, text } = fakes();
+    const sync = createSync({ blocks, text, onBanner: () => {} });
+    const parse = vi.fn(() => ({ program: blink, unsupported: [] }));
+    sync.setParser(parse);
+    expect(text.readOnly).toBe(false);
+    text.userTypes('void loop() { delay(1000); }');
+    vi.advanceTimersByTime(500);
+    expect(blocks.program).toEqual(blink);
+  });
+
+  it('reports what the parser could not turn into blocks', () => {
+    const { blocks, text } = fakes();
+    const seen: [number, number][][] = [];
+    const sync = createSync({ blocks, text, onBanner: () => {}, onUnsupported: (r) => seen.push(r) });
+    sync.setParser(() => ({ program: blink, unsupported: [[3, 9]] }));
+    text.userTypes('x');
+    vi.advanceTimersByTime(500);
+    expect(seen.at(-1)).toEqual([[3, 9]]);
+    blocks.userEdits(blink); // text rewritten from blocks: no grey ranges any more
+    expect(seen.at(-1)).toEqual([]);
+  });
 });

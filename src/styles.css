@@ -183,3 +183,6 @@ line.rubber { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; poi
 .blocklyText.bd-raw-text, .bd-raw-text .blocklyText {
   font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace !important;
 }
+
+/* Text that became a grey raw C++ block (no block for it). */
+.cpp-raw { color: #6b7280 !important; background: rgba(107, 114, 128, 0.12); border-radius: 2px; }

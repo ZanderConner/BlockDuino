@@ -8,6 +8,9 @@ import { createBlocksEditor } from './editor/blocksEditor';
 import { createCodeEditor } from './editor/codeEditor';
 import { createOutput } from './editor/output';
 import { createSync } from './editor/sync';
+import { loadCppParser } from './ast/cppParser';
+import treeSitterUrl from 'web-tree-sitter/web-tree-sitter.wasm?url';
+import cppGrammarUrl from 'tree-sitter-cpp/tree-sitter-cpp.wasm?url';
 import { createDownloader, saveHexFile, webSerialAvailable } from './flash/download';
 import { choosePort, UnsupportedBoardError } from './flash/ports';
 import { createSerialConnection } from './serial/connection';
@@ -51,7 +54,19 @@ const output = createOutput({
 /** The last successful build, for Download and Run (later build steps). */
 let lastBuild: { source: string; result: Extract<CompileResult, { ok: true }> } | undefined;
 
-const sync = createSync({ blocks, text: code, onBanner: showBanner });
+const sync = createSync({ blocks, text: code, onBanner: showBanner, onUnsupported: (r) => code.setUnsupported(r) });
+
+// The C++ reader (tree-sitter, WebAssembly) loads after the page; until then
+// the C++ view is read-only. Retries with growing waits, like the compiler.
+const startParser = (attempt = 1): Promise<void> =>
+  loadCppParser({ grammar: cppGrammarUrl, runtime: treeSitterUrl })
+    .then((parse) => sync.setParser(parse))
+    .catch(() => {
+      if (attempt < 5) setTimeout(() => void startParser(attempt + 1), 1000 * 2 ** (attempt - 1));
+      else showBanner('The C++ reader could not load, so typing C++ is off. Reload the page to try again.');
+    });
+if (document.readyState === 'complete') void startParser();
+else window.addEventListener('load', () => void startParser(), { once: true });
 
 // ── compiler ──────────────────────────────────────────────────
 const compiler = browserCompiler();
@@ -114,7 +129,9 @@ const setBusy = (busy: boolean) => {
 };
 
 async function verify(): Promise<CompileResult> {
-  const source = astToCpp(sync.program());
+  // The text the student sees: after a blocks edit it is astToCpp(program), and after a
+  // C++ edit it is what they typed, so error line numbers match the editor (ADR-0008).
+  const source = code.getText();
   const wasBusy = verifyButton.disabled;
   setBusy(true);
   if (compilerReady) output.message('Checking your program…');
@@ -213,7 +230,7 @@ async function run() {
   await connection.release(); // the serial pane now shows the simulator
   const circuit = simPanel.canvas.get();
   // Warn about wiring mistakes, but never block the run.
-  simPanel.showWarnings(checkCircuit(circuit, astToCpp(sync.program())));
+  simPanel.showWarnings(checkCircuit(circuit, code.getText()));
   const sim = startSim(result.hex, circuit);
   simPanel.attach(sim);
   sim.onSerial((bytes) => monitor.feed(bytes));
@@ -264,6 +281,7 @@ setupDivider($('divider'), $('blocks'), () => {
 // ── ephemeral IDE (ADR-0007) ──────────────────────────────────
 // Nothing is saved, so ask before leaving once the student has changed anything.
 const startSource = astToCpp(sync.program());
+// (compares the AST, so re-spacing the C++ alone does not count as a change)
 window.addEventListener('beforeunload', (e) => {
   const c = simPanel.canvas.get();
   const changed = astToCpp(sync.program()) !== startSource || c.parts.length > 0 || c.wires.length > 0;

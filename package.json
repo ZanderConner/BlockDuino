@@ -14,14 +14,17 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:isolated": "unshare -rn sh -c 'ip link set lo up && playwright test'"
   },
   "dependencies": {
     "@horang-corp/avr-gcc-wasm": "0.2.0",
     "@wokwi/elements": "1.9.2",
     "avr8js": "0.21.1",
     "blockly": "13.5.1",
-    "monaco-editor": "0.58.0"
+    "monaco-editor": "0.58.0",
+    "tree-sitter-cpp": "0.23.4",
+    "web-tree-sitter": "0.27.2"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

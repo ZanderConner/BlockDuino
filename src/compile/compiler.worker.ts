@@ -10,6 +10,8 @@ export type WorkerRequest = { type: 'warmup' } | { type: 'compile'; id: number; 
 export type WorkerReply =
   | { type: 'progress'; loaded: number; total: number }
   | { type: 'ready' }
+  /** The compiler is downloaded and compiling has started (the compile timeout starts now). */
+  | { type: 'compiling'; id: number }
   | { type: 'result'; id: number; result: CompileResult }
   | { type: 'failed'; id?: number; message: string };
 
@@ -39,21 +41,32 @@ const manifest = () => {
   return p;
 };
 
-async function fetchOk(url: URL): Promise<Response> {
-  // Retry: school Wi-Fi drops requests.
-  const attempts = 3;
+class NotFound extends Error {}
+
+/**
+ * Retry, waiting longer each time: school Wi-Fi drops requests, and moving
+ * between access points cancels every download in flight for a few seconds
+ * (net::ERR_NETWORK_CHANGED). Waits 1, 2, 4, 8 s: about 15 s in all.
+ */
+async function retry<T>(load: () => Promise<T>): Promise<T> {
+  const attempts = 5;
   for (let attempt = 1; ; attempt++) {
-    let failure: unknown;
     try {
-      const res = await fetch(url);
-      if (res.ok) return res;
-      failure = new Error(`${url.pathname}: HTTP ${res.status}`);
+      return await load();
     } catch (err) {
-      failure = err;
+      if (err instanceof NotFound || attempt >= attempts) throw err;
     }
-    if (attempt >= attempts) throw failure;
-    await new Promise((r) => setTimeout(r, 500 * attempt));
+    await new Promise((r) => setTimeout(r, 1000 * 2 ** (attempt - 1)));
   }
+}
+
+function fetchOk(url: URL): Promise<Response> {
+  return retry(async () => {
+    const res = await fetch(url);
+    if (res.ok) return res;
+    // A missing file will not appear by retrying.
+    throw new (res.status === 404 ? NotFound : Error)(`${url.pathname}: HTTP ${res.status}`);
+  });
 }
 
 function asset(path: string): Promise<Uint8Array> {
@@ -71,7 +84,7 @@ function tool(name: ToolName) {
   return remember(tools, name, async () => {
     const glue = new URL(`tools/${name}.mjs`, avrBase).href;
     const [mod, wasm] = await Promise.all([
-      import(/* @vite-ignore */ glue) as Promise<{ default: EmscriptenFactory }>,
+      retry(() => import(/* @vite-ignore */ glue) as Promise<{ default: EmscriptenFactory }>),
       fetchOk(new URL(`tools/${name}.wasm`, avrBase)).then(async (r) => {
         const bytes = await r.arrayBuffer();
         loaded += bytes.byteLength;
@@ -92,8 +105,7 @@ async function warmup() {
   const total = m.totalBytes;
   const timer = setInterval(() => post({ type: 'progress', loaded, total }), 250);
   try {
-    const assetPaths = m.files.map((f) => f.path).filter((p) => !p.startsWith('/tools/'));
-    await Promise.all([...TOOLS.map(tool), ...assetPaths.map(asset)]);
+    await downloadAll(m);
   } finally {
     clearInterval(timer);
   }
@@ -101,11 +113,21 @@ async function warmup() {
   post({ type: 'ready' });
 }
 
+function downloadAll(m: CompilerManifest) {
+  const assetPaths = m.files.map((f) => f.path).filter((p) => !p.startsWith('/tools/'));
+  return Promise.all([...TOOLS.map(tool), ...assetPaths.map(asset)]);
+}
+
 scope.addEventListener('message', async (e: MessageEvent<WorkerRequest>) => {
   const msg = e.data;
   try {
     if (msg.type === 'warmup') await warmup();
-    else post({ type: 'result', id: msg.id, result: await buildSketch(msg.src, await env()) });
+    else {
+      // Download first (cached after the first time), so slow Wi-Fi never counts as compile time.
+      await downloadAll(await manifest());
+      post({ type: 'compiling', id: msg.id });
+      post({ type: 'result', id: msg.id, result: await buildSketch(msg.src, await env()) });
+    }
   } catch (err) {
     // Failed downloads were already forgotten (see remember()); the rest stay cached.
     post({ type: 'failed', id: msg.type === 'compile' ? msg.id : undefined, message: String((err as Error).message ?? err) });

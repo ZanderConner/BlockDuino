@@ -12,6 +12,8 @@ export type CodeEditor = TextView & {
   /** Red squiggles for compile errors (line 0 = not tied to a line). */
   setErrors(errors: { line: number; col: number; message: string }[]): void;
   reveal(line: number, col: number): void;
+  /** Grey out text that became raw C++ blocks (character offsets). */
+  setUnsupported(ranges: [number, number][]): void;
 };
 
 export function createCodeEditor(el: HTMLElement): CodeEditor {
@@ -29,8 +31,9 @@ export function createCodeEditor(el: HTMLElement): CodeEditor {
     renderWhitespace: 'none',
     // Default 'editable' hides error squiggles while the view is read-only.
     renderValidationDecorations: 'on',
-    readOnlyMessage: { value: 'Typing C++ here will turn into blocks in a later version. For now, change the blocks.' },
+    readOnlyMessage: { value: 'The C++ reader is still loading. You can type here in a moment.' },
   });
+  const grey = editor.createDecorationsCollection();
 
   return {
     editor,
@@ -68,6 +71,23 @@ export function createCodeEditor(el: HTMLElement): CodeEditor {
             endLineNumber: e.line,
             endColumn: model.getLineMaxColumn(e.line),
           })),
+      );
+    },
+    setUnsupported(ranges) {
+      const model = editor.getModel();
+      if (!model) return;
+      grey.set(
+        ranges.map(([start, end]) => {
+          const a = model.getPositionAt(start);
+          const b = model.getPositionAt(end);
+          return {
+            range: new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column),
+            options: {
+              inlineClassName: 'cpp-raw',
+              hoverMessage: { value: 'There is no block for this, so it shows as a grey block. It still runs.' },
+            },
+          };
+        }),
       );
     },
     reveal(line, col) {

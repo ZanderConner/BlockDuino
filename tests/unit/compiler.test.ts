@@ -51,9 +51,11 @@ describe('compile()', () => {
     if (!r.ok) expect(r.errors[0]!.message).toMatch(/too long/);
   });
 
-  it('gives up after 30 s, stops the worker, and uses a fresh one next time', async () => {
+  it('gives up after 30 s of compiling, stops the worker, and uses a fresh one next time', async () => {
     const c = createCompiler(make);
     const p = c.compile('void loop(){}');
+    const req = workers[0]!.sent[0] as Extract<WorkerRequest, { type: 'compile' }>;
+    workers[0]!.reply({ type: 'compiling', id: req.id });
     vi.advanceTimersByTime(30_000);
     const r = await p;
     expect(r.ok).toBe(false);
@@ -61,6 +63,27 @@ describe('compile()', () => {
     expect(workers[0]!.terminated).toBe(true);
     void c.compile('void loop(){}');
     expect(workers).toHaveLength(2);
+  });
+
+  it('does not count downloading the compiler as compiling time (slow school Wi-Fi)', async () => {
+    const c = createCompiler(make);
+    const p = c.compile('void loop(){}');
+    const req = workers[0]!.sent[0] as Extract<WorkerRequest, { type: 'compile' }>;
+    vi.advanceTimersByTime(90_000); // still downloading
+    workers[0]!.reply({ type: 'compiling', id: req.id });
+    vi.advanceTimersByTime(10_000);
+    workers[0]!.reply({ type: 'result', id: req.id, result: { ok: true, hex: ':00000001FF', flashBytes: 0, ramBytes: 0, log: '' } });
+    expect((await p).ok).toBe(true);
+    expect(workers[0]!.terminated).toBe(false);
+  });
+
+  it('gives up on a download that stalls for 3 minutes, and says it is the connection', async () => {
+    const c = createCompiler(make);
+    const p = c.compile('void loop(){}');
+    vi.advanceTimersByTime(180_000);
+    const r = await p;
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors[0]!.message).toMatch(/download the compiler/i);
   });
 
   it('explains when the compiler files could not be downloaded', async () => {
