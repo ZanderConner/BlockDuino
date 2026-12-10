@@ -8,6 +8,8 @@ export const RAM_BYTES = 2048;
 /** ARCHITECTURE.md limits. */
 export const MAX_SOURCE_BYTES = 64 * 1024;
 export const COMPILE_TIMEOUT_MS = 30_000;
+/** A first compile may have to download the compiler (~25 MB) first; give a stalled download up after this. */
+export const DOWNLOAD_TIMEOUT_MS = 180_000;
 
 /** Virtual file names inside the compiler's in-memory filesystem. */
 export const SKETCH_NAME = 'sketch.ino';

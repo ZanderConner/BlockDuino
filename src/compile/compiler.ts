@@ -2,7 +2,7 @@
 // The heavy work happens in compiler.worker.ts; this file only enforces the
 // limits (64 KB source, 30 s) and turns failures into plain words.
 
-import { COMPILE_TIMEOUT_MS, MAX_SOURCE_BYTES } from './toolchain';
+import { COMPILE_TIMEOUT_MS, DOWNLOAD_TIMEOUT_MS, MAX_SOURCE_BYTES } from './toolchain';
 import type { CompileErr, CompileResult } from './types';
 import type { WorkerReply, WorkerRequest } from './compiler.worker';
 
@@ -20,6 +20,7 @@ export function createCompiler(makeWorker: () => WorkerLike) {
   let worker: WorkerLike | undefined;
   let nextId = 1;
   const pending = new Map<number, (r: CompileResult) => void>();
+  const compilingCbs = new Map<number, () => void>();
   let progress: ((loaded: number, total: number) => void) | undefined;
   let readyWaiters: { resolve: () => void; reject: (e: Error) => void }[] = [];
 
@@ -35,6 +36,9 @@ export function createCompiler(makeWorker: () => WorkerLike) {
         case 'ready':
           readyWaiters.forEach((r) => r.resolve());
           readyWaiters = [];
+          break;
+        case 'compiling':
+          compilingCbs.get(data.id)?.();
           break;
         case 'result':
           pending.get(data.id)?.(data.result);
@@ -68,13 +72,24 @@ export function createCompiler(makeWorker: () => WorkerLike) {
       const id = nextId++;
       const w = get();
       return new Promise((resolve) => {
-        const timer = setTimeout(() => {
+        const giveUp = (message: string) => {
           pending.delete(id);
+          compilingCbs.delete(id);
           restart();
-          resolve(err('Compiling took too long (over 30 seconds), so it was stopped. Try again, or make the program shorter.'));
-        }, COMPILE_TIMEOUT_MS);
+          resolve(err(message));
+        };
+        // A stalled download gets a long limit and its own message; compiling gets 30 s.
+        let timer = setTimeout(
+          () => giveUp('BlockDuino could not download the compiler: it is taking too long. Check the internet connection and try again.'),
+          DOWNLOAD_TIMEOUT_MS,
+        );
+        compilingCbs.set(id, () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => giveUp('Compiling took too long (over 30 seconds), so it was stopped. Try again, or make the program shorter.'), COMPILE_TIMEOUT_MS);
+        });
         pending.set(id, (r) => {
           clearTimeout(timer);
+          compilingCbs.delete(id);
           resolve(r);
         });
         w.postMessage({ type: 'compile', id, src });
