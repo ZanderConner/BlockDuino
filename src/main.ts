@@ -261,6 +261,15 @@ setupDivider($('divider'), $('blocks'), () => {
 });
 
 // Handy while developing and for e2e tests; later steps read state through these.
+// ── ephemeral IDE (ADR-0007) ──────────────────────────────────
+// Nothing is saved, so ask before leaving once the student has changed anything.
+const startSource = astToCpp(sync.program());
+window.addEventListener('beforeunload', (e) => {
+  const c = simPanel.canvas.get();
+  const changed = astToCpp(sync.program()) !== startSource || c.parts.length > 0 || c.wires.length > 0;
+  if (changed) e.preventDefault();
+});
+
 Object.assign(window, { blockduino: { sync, blocks, code, compiler, verify, downloader, connection, simPanel, lastBuild: () => lastBuild, compilerReady: () => compilerReady } });
 
 function setupDivider(divider: HTMLElement, left: HTMLElement, onResize: () => void) {
