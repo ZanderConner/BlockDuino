@@ -2,6 +2,7 @@
   "name": "blockduino",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "description": "Browser IDE for the Arduino Uno R3: blocks + C++ side by side, compile and flash from the browser.",
   "type": "module",
   "engines": {

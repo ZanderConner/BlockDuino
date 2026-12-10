@@ -150,7 +150,7 @@ Compiling happens in the browser. The compiler is [@horang-corp/avr-gcc-wasm](ht
 - **Libraries:** Servo and Wire to start. Any other library has to be precompiled into the assets, so the allowlist is fixed when the site is built.
 - **Headers:** Pages can't set COOP/COEP or CSP headers. The CSP goes in a `<meta>` tag allowing `'wasm-unsafe-eval'`. If the compiler needs `SharedArrayBuffer`, add the `coi-serviceworker` shim.
 - **Early package (v0.2.0):** it sits behind `compile()`, so if it breaks, the toolchain can be rebuilt from the same upstream sources without touching app code.
-- **Licence:** GCC is GPL. The repo stays public and open source, and an About page carries the package's third-party notices.
+- **Licence:** BlockDuino's own code is MIT. GCC is GPL and ships as separate downloaded programs; the repo stays public and open source, and an About page carries the package's third-party notices.
 
 ### Converting between blocks and C++
 
