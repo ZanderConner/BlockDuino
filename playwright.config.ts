@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // e2e runs against the production build (run `npm run build` first), served
-// like GitHub Pages: under /BlockDuino/, with 404.html for unknown paths.
+// like GitHub Pages on blockduino.app: at the root, with 404.html for unknown paths.
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
@@ -14,15 +14,15 @@ export default defineConfig({
   // Several browsers compiling 14 MB of WebAssembly at once make first paint slow.
   expect: { timeout: 15_000 },
   use: {
-    baseURL: 'http://localhost:4173/BlockDuino/',
+    baseURL: 'http://localhost:4173/',
     viewport: { width: 1366, height: 768 }, // classroom Chromebook
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } }],
   webServer: {
     command: 'node scripts/serve-dist.mjs 4173',
-    url: 'http://localhost:4173/BlockDuino/',
+    url: 'http://localhost:4173/',
     reuseExistingServer: !process.env.CI,
-    env: { BASE_PATH: '/BlockDuino/' },
+    env: { BASE_PATH: '/' },
   },
 });

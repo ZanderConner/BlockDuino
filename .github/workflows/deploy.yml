@@ -1,5 +1,7 @@
-# Build, test and publish the static site to GitHub Pages ($0, no server).
-# One-time setup: repo Settings -> Pages -> Source = "GitHub Actions".
+# Build, test and publish the static site to GitHub Pages ($0, no server),
+# served at https://blockduino.app (custom domain, ADR-0009).
+# One-time setup: scripts/setup-pages-domain.sh (or repo Settings -> Pages:
+# Source = "GitHub Actions", Custom domain = blockduino.app, Enforce HTTPS).
 name: Deploy to GitHub Pages
 
 on:
@@ -29,10 +31,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Build
-        # Vite's base must be /<repo>/ for https://<user>.github.io/<repo>/
+        # The site lives at the root of blockduino.app, so Vite's base is /.
         run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          BASE_PATH: /
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
