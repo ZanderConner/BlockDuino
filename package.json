@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:isolated": "unshare -rn sh -c 'ip link set lo up && playwright test'"
   },
   "dependencies": {
     "@horang-corp/avr-gcc-wasm": "0.2.0",

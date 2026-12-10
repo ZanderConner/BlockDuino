@@ -15,12 +15,12 @@ Build order from ARCHITECTURE.md:
 
 - [x] 1. Scaffold and Pages deploy
 - [x] 2. Blocks and the C++ generator
-- [~] 3. Split editor: blocks -> C++ is live; the C++ view is read-only until step 8
+- [x] 3. Split editor: blocks and C++ stay in sync both ways
 - [x] 4. Compiler: Verify builds the sketch in the browser (GCC as WebAssembly), cached offline
 - [x] 5. Flasher: Download puts the program on an Uno over Web Serial (STK500v1, verified read-back). Needs a real-board test.
 - [x] 6. Serial monitor and plotter: reconnect on their own after a flash; plotter reads the Arduino IDE format
 - [x] 7. Simulator: Run executes the same .hex on avr8js; drag in parts, wire them, circuit check warns about wiring mistakes
-- [ ] 8. Text-to-blocks decompiler
+- [x] 8. Text to blocks: type or paste C++ and the blocks follow; code with no block becomes grey raw C++, no characters lost
 - ~~9. Projects and sharing~~ dropped: an ephemeral IDE, nothing is saved (ADR-0007)
 - [ ] 10. Hardening
 
@@ -34,9 +34,15 @@ npm run dev          # http://localhost:5173/BlockDuino/
 npm test             # unit tests (Vitest)
 npm run build        # type-check + production build into dist/
 npm run test:e2e     # Playwright e2e against dist/ (run build first)
+npm run test:e2e:isolated  # the same, shielded from host network changes (Linux)
 node scripts/prepare-compiler.mjs   # copy the pruned compiler into public/avr/ (dev/build do this)
 node scripts/serve-dist.mjs   # serve dist/ the way GitHub Pages does
 ```
+
+On a Linux machine running Docker, containers starting and stopping make
+Chromium cancel downloads (`net::ERR_NETWORK_CHANGED`), which can fail e2e
+tests at random. `npm run test:e2e:isolated` runs them in a private network
+namespace (loopback only, no root needed) where that cannot happen.
 
 `?mode=advanced` unlocks the full toolbox; beginners get the short one.
 
